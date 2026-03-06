@@ -1,0 +1,171 @@
+{
+  "id": "paris-beta-001",
+  "city": "Paris",
+  "generatedAt": "2026-03-04T10:00:00Z",
+  "totalDuration": 375,
+  "stops": [
+    {
+      "id": "stop-1",
+      "order": 1,
+      "name": "Eiffel Tower",
+      "category": "landmark",
+      "coordinates": [2.2945, 48.8584],
+      "duration": 60,
+      "crowdLevel": "high",
+      "arrivalTime": "9:00 AM",
+      "notes": "Best views from the second floor. Book tickets in advance."
+    },
+    {
+      "id": "stop-2",
+      "order": 2,
+      "name": "Louvre Museum",
+      "category": "culture",
+      "coordinates": [2.3376, 48.8606],
+      "duration": 90,
+      "crowdLevel": "high",
+      "arrivalTime": "10:30 AM",
+      "notes": "Enter via Passage Richelieu to skip the main queue."
+    },
+    {
+      "id": "stop-3",
+      "order": 3,
+      "name": "Notre-Dame Cathedral",
+      "category": "landmark",
+      "coordinates": [2.3500, 48.8530],
+      "duration": 30,
+      "crowdLevel": "medium",
+      "arrivalTime": "12:30 PM",
+      "notes": "Reconstruction ongoing. Great photo spots from the Left Bank."
+    },
+    {
+      "id": "stop-4",
+      "order": 4,
+      "name": "Sainte-Chapelle",
+      "category": "culture",
+      "coordinates": [2.3450, 48.8554],
+      "duration": 30,
+      "crowdLevel": "low",
+      "arrivalTime": "1:15 PM",
+      "notes": "Stunning stained glass. Visit on a sunny day for best effect."
+    },
+    {
+      "id": "stop-5",
+      "order": 5,
+      "name": "Le Marais — Rue des Rosiers",
+      "category": "food",
+      "coordinates": [2.3574, 48.8570],
+      "duration": 45,
+      "crowdLevel": "medium",
+      "arrivalTime": "2:00 PM",
+      "notes": "Try falafel at L'As du Fallafel. Great vintage shops nearby."
+    },
+    {
+      "id": "stop-6",
+      "order": 6,
+      "name": "Sacré-Cœur & Montmartre",
+      "category": "landmark",
+      "coordinates": [2.3431, 48.8867],
+      "duration": 60,
+      "crowdLevel": "medium",
+      "arrivalTime": "3:30 PM",
+      "notes": "Climb the dome for panoramic views. Watch for pickpockets."
+    }
+  ],
+  "routes": [
+    {
+      "fromStopId": "stop-1",
+      "toStopId": "stop-2",
+      "mode": "walk",
+      "durationMinutes": 30,
+      "distanceMeters": 2400,
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [2.2945, 48.8584],
+          [2.2980, 48.8590],
+          [2.3030, 48.8600],
+          [2.3100, 48.8610],
+          [2.3150, 48.8615],
+          [2.3200, 48.8612],
+          [2.3250, 48.8610],
+          [2.3300, 48.8608],
+          [2.3376, 48.8606]
+        ]
+      }
+    },
+    {
+      "fromStopId": "stop-2",
+      "toStopId": "stop-3",
+      "mode": "walk",
+      "durationMinutes": 15,
+      "distanceMeters": 1200,
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [2.3376, 48.8606],
+          [2.3390, 48.8595],
+          [2.3410, 48.8580],
+          [2.3430, 48.8565],
+          [2.3460, 48.8550],
+          [2.3480, 48.8540],
+          [2.3500, 48.8530]
+        ]
+      }
+    },
+    {
+      "fromStopId": "stop-3",
+      "toStopId": "stop-4",
+      "mode": "walk",
+      "durationMinutes": 5,
+      "distanceMeters": 350,
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [2.3500, 48.8530],
+          [2.3490, 48.8535],
+          [2.3475, 48.8540],
+          [2.3460, 48.8548],
+          [2.3450, 48.8554]
+        ]
+      }
+    },
+    {
+      "fromStopId": "stop-4",
+      "toStopId": "stop-5",
+      "mode": "walk",
+      "durationMinutes": 10,
+      "distanceMeters": 800,
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [2.3450, 48.8554],
+          [2.3470, 48.8558],
+          [2.3500, 48.8560],
+          [2.3530, 48.8565],
+          [2.3550, 48.8568],
+          [2.3574, 48.8570]
+        ]
+      }
+    },
+    {
+      "fromStopId": "stop-5",
+      "toStopId": "stop-6",
+      "mode": "transit",
+      "durationMinutes": 15,
+      "distanceMeters": 3500,
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [2.3574, 48.8570],
+          [2.3560, 48.8600],
+          [2.3540, 48.8650],
+          [2.3520, 48.8700],
+          [2.3500, 48.8750],
+          [2.3480, 48.8800],
+          [2.3460, 48.8840],
+          [2.3431, 48.8867]
+        ]
+      }
+    }
+  ]
+}

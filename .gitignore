@@ -137,3 +137,13 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# iOS
+ios/Pods/
+ios/build/
+ios/.xcode.env.local
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
