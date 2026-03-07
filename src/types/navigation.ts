@@ -8,6 +8,7 @@ export type DrawerParamList = {
 };
 
 export type RootStackParamList = {
+  Description: undefined;
   Login: undefined;
   Main: NavigatorScreenParams<DrawerParamList> | undefined;
 };
