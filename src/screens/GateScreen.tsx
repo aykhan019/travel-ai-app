@@ -11,21 +11,27 @@ type Nav = NativeStackNavigationProp<RootStackParamList, 'Gate'>;
 
 export default function GateScreen() {
   const navigation = useNavigation<Nav>();
+  const hydrateSession = useAuthStore(s => s.hydrateSession);
+  const isHydrated = useAuthStore(s => s.isHydrated);
   const isLoggedIn = useAuthStore(s => s.isLoggedIn);
 
   useEffect(() => {
-    let cancelled = false;
+    (async () => {
+      await hydrateSession();
+    })();
+  }, [hydrateSession]);
 
+  useEffect(() => {
+    if (!isHydrated) {
+      return;
+    }
     if (isLoggedIn) {
       navigation.reset({index: 0, routes: [{name: 'Main'}]});
-    } else {
-      navigation.reset({index: 0, routes: [{name: 'Description'}]});
+      return;
     }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [isLoggedIn, navigation]);
+    navigation.reset({index: 0, routes: [{name: 'Description'}]});
+  }, [isHydrated, isLoggedIn, navigation]);
 
   return (
     <View style={styles.root}>
