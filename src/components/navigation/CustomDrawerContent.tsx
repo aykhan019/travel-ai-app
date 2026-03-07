@@ -1,6 +1,7 @@
 import React from 'react';
 import {StyleSheet, Text, TouchableOpacity, View, useColorScheme} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {DrawerContentComponentProps} from '@react-navigation/drawer';
 import useAuthStore from '../../store/useAuthStore';
 
@@ -11,10 +12,10 @@ interface MenuItem {
 }
 
 const MENU_ITEMS: MenuItem[] = [
-  {label: 'Map', icon: '🗺️', route: 'MainMap'},
-  {label: 'Account & Personal Info', icon: '👤', route: 'Account'},
-  {label: 'Popular Routes', icon: '🔥', route: 'PopularRoutes'},
-  {label: 'My Drafts', icon: '📝', route: 'Drafts'},
+  {label: 'Map', icon: 'map', route: 'MainMap'},
+  {label: 'Account & Personal Info', icon: 'person', route: 'Account'},
+  {label: 'Popular Routes', icon: 'flame', route: 'PopularRoutes'},
+  {label: 'My Drafts', icon: 'document-text', route: 'Drafts'},
 ];
 
 export default function CustomDrawerContent(props: DrawerContentComponentProps) {
@@ -52,9 +53,10 @@ export default function CustomDrawerContent(props: DrawerContentComponentProps) 
             {profile.email || 'Set up your profile'}
           </Text>
           {profile.homeCity ? (
-            <Text style={styles.profileCity} numberOfLines={1}>
-              📍 {profile.homeCity}
-            </Text>
+            <View style={styles.profileCityRow}>
+              <Ionicons name="location" size={12} color="#9CA3AF" style={styles.profileCityIcon} />
+              <Text style={styles.profileCity} numberOfLines={1}>{profile.homeCity}</Text>
+            </View>
           ) : null}
         </View>
       </View>
@@ -73,7 +75,12 @@ export default function CustomDrawerContent(props: DrawerContentComponentProps) 
               ]}
               onPress={() => props.navigation.navigate(item.route)}
               activeOpacity={0.7}>
-              <Text style={styles.menuIcon}>{item.icon}</Text>
+              <Ionicons
+                name={item.icon as keyof typeof Ionicons.glyphMap}
+                size={22}
+                color={isActive ? '#3B82F6' : isDark ? '#9CA3AF' : '#6B7280'}
+                style={styles.menuIcon}
+              />
               <Text
                 style={[
                   styles.menuLabel,
@@ -127,7 +134,9 @@ const styles = StyleSheet.create({
   profileInfo: {flex: 1},
   profileName: {fontSize: 17, fontWeight: '700', color: '#1F2937'},
   profileEmail: {fontSize: 13, color: '#6B7280', marginTop: 2},
-  profileCity: {fontSize: 12, color: '#9CA3AF', marginTop: 3},
+  profileCityRow: {flexDirection: 'row', alignItems: 'center', marginTop: 3},
+  profileCityIcon: {marginRight: 4},
+  profileCity: {fontSize: 12, color: '#9CA3AF', flex: 1},
   textLight: {color: '#F9FAFB'},
 
   menuSection: {flex: 1, paddingTop: 8},
@@ -141,7 +150,7 @@ const styles = StyleSheet.create({
   },
   menuItemActive: {backgroundColor: '#EFF6FF'},
   menuItemActiveDark: {backgroundColor: '#1E3A5F'},
-  menuIcon: {fontSize: 20, marginRight: 14, width: 28, textAlign: 'center'},
+  menuIcon: {marginRight: 14},
   menuLabel: {fontSize: 15, fontWeight: '600', color: '#374151'},
   menuLabelActive: {color: '#3B82F6'},
 

@@ -1,5 +1,5 @@
 import React, {forwardRef, useImperativeHandle, useRef} from 'react';
-import {StyleSheet, Platform, useColorScheme} from 'react-native';
+import {StyleSheet, Platform, useColorScheme, View} from 'react-native';
 import Mapbox from '@rnmapbox/maps';
 import type {SelectedPlace} from '../../types/places';
 import type {MapboxLocation} from '../../hooks/useLocation';
@@ -24,13 +24,14 @@ interface MapContainerProps {
   selectedPlaces?: SelectedPlace[];
   itinerary?: ItineraryContract | null;
   activeStopIndex?: number;
+  userLocation?: [number, number];
   onMarkerPress?: (index: number) => void;
   onLocationUpdate?: (location: MapboxLocation) => void;
 }
 
 const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
   (
-    {selectedPlaces = [], itinerary = null, activeStopIndex = 0, onMarkerPress, onLocationUpdate},
+    {selectedPlaces = [], itinerary = null, activeStopIndex = 0, userLocation, onMarkerPress, onLocationUpdate},
     ref,
   ) => {
     const cameraRef = useRef<Mapbox.Camera>(null);
@@ -76,6 +77,7 @@ const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
         />
         <Mapbox.UserLocation
           visible
+          animated={false}
           onUpdate={onLocationUpdate}
           androidRenderMode="compass"
           showsUserHeadingIndicator={Platform.OS === 'ios'}
@@ -86,6 +88,15 @@ const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
           selectedPlaces.map((place, index) => (
             <PlaceMarker key={place.id} place={place} index={index} />
           ))}
+
+        {/* Initial route: user location → first stop */}
+        {itinerary?.initialRoute && (
+          <RoutePolyline
+            key="route-initial"
+            segment={itinerary.initialRoute}
+            index="initial"
+          />
+        )}
 
         {/* Itinerary mode: route polylines + stop markers */}
         {itinerary?.routes.map((segment, index) => (
@@ -103,6 +114,20 @@ const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
             onPress={() => onMarkerPress?.(stop.order - 1)}
           />
         ))}
+
+        {/* User location marker (works even without GPS via fallback) */}
+        {userLocation &&
+          Number.isFinite(userLocation[0]) &&
+          Number.isFinite(userLocation[1]) && (
+          <Mapbox.MarkerView
+            id="user-location-marker"
+            coordinate={userLocation}
+            anchor={{x: 0.5, y: 0.5}}>
+            <View style={styles.userDot}>
+              <View style={styles.userDotInner} />
+            </View>
+          </Mapbox.MarkerView>
+        )}
       </Mapbox.MapView>
     );
   },
@@ -113,6 +138,22 @@ MapContainer.displayName = 'MapContainer';
 const styles = StyleSheet.create({
   map: {
     flex: 1,
+  },
+  userDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(59,130,246,0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  userDotInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#3B82F6',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
 });
 

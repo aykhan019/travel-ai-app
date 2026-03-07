@@ -63,19 +63,20 @@ export default function ItineraryCard({
               {CATEGORY_LABELS[stop.category]}
             </Text>
             <Text style={styles.dot}>·</Text>
-            <Text style={styles.arrivalTime}>{stop.arrivalTime}</Text>
+            <Text style={styles.stayLabel}>
+              {formatDuration(stop.duration)} stay
+            </Text>
           </View>
         </View>
 
         <View style={styles.rightColumn}>
-          <View style={styles.durationBadge}>
-            <Text style={styles.durationText}>
-              {formatDuration(stop.duration)}
-            </Text>
-          </View>
+          <Text style={styles.arrivalTime}>{stop.arrivalTime}</Text>
           <View style={styles.crowdRow}>
             <View style={[styles.crowdDot, {backgroundColor: crowd.color}]} />
             <Text style={styles.crowdLabel}>{crowd.label}</Text>
+            <View style={styles.liveBadge}>
+              <Text style={styles.liveText}>LIVE</Text>
+            </View>
           </View>
         </View>
       </View>
@@ -144,24 +145,18 @@ const styles = StyleSheet.create({
     marginHorizontal: 6,
     fontSize: 12,
   },
-  arrivalTime: {
+  stayLabel: {
     fontSize: 12,
     color: '#6B7280',
   },
   rightColumn: {
     alignItems: 'flex-end',
   },
-  durationBadge: {
-    backgroundColor: '#F3F4F6',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+  arrivalTime: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1F2937',
     marginBottom: 6,
-  },
-  durationText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#374151',
   },
   crowdRow: {
     flexDirection: 'row',
@@ -176,5 +171,18 @@ const styles = StyleSheet.create({
   crowdLabel: {
     fontSize: 11,
     color: '#6B7280',
+  },
+  liveBadge: {
+    backgroundColor: '#FEE2E2',
+    borderRadius: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    marginLeft: 4,
+  },
+  liveText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#EF4444',
+    letterSpacing: 0.5,
   },
 });

@@ -4,7 +4,6 @@ import {
   FlatList,
   Keyboard,
   RefreshControl,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -25,6 +24,7 @@ import type {SelectedPlace} from '../types/places';
 import type {
   ItineraryContract,
   ItineraryStop,
+  RouteOption,
   RouteSegment,
   TravelMode,
 } from '../types/itinerary';
@@ -33,15 +33,13 @@ import {
   retrievePlace,
   type SearchSuggestion,
 } from '../services/geocoding';
-import {
-  generateItinerary,
-  fetchWithRetry,
-  cacheItinerary,
-  getCachedItinerary,
-} from '../services/api';
+import {cacheItinerary, getCachedItinerary} from '../services/api';
+import {generateLocalItinerary} from '../services/routeGenerator';
+import {fetchDirections} from '../services/directions';
 import {formatDuration, formatDistance} from '../utils/time';
 import useLocation from '../hooks/useLocation';
 import useGeofence from '../hooks/useGeofence';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import ItineraryCard from '../components/itinerary/ItineraryCard';
 import ErrorBanner from '../components/common/ErrorBanner';
 import AIChatOverlay from '../components/chat/AIChatOverlay';
@@ -50,12 +48,27 @@ type MainMapScreenProps = DrawerScreenProps<DrawerParamList, 'MainMap'>;
 
 type ScreenMode = 'selection' | 'itinerary';
 
-const TRAVEL_ICONS: Record<TravelMode, string> = {walk: '🚶', transit: '🚇'};
+const ALL_MODES: TravelMode[] = ['walk', 'cycle', 'drive', 'transit'];
+
+const MODE_ICONS: Record<TravelMode, string> = {
+  walk: 'walk',
+  cycle: 'bicycle',
+  drive: 'car',
+  transit: 'train',
+};
+
+const MODE_COLORS: Record<TravelMode, string> = {
+  walk: '#3B82F6',
+  cycle: '#10B981',
+  drive: '#F59E0B',
+  transit: '#8B5CF6',
+};
 
 interface ListItem {
   type: 'stop' | 'segment';
   stop?: ItineraryStop;
   segment?: RouteSegment;
+  segmentIndex?: number;
   key: string;
 }
 
@@ -86,6 +99,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [cachedBanner, setCachedBanner] = useState<string | null>(null);
+  const [loadingModes, setLoadingModes] = useState<Record<number, TravelMode | null>>({});
 
   // Location + geofencing
   const {location, onLocationUpdate} = useLocation();
@@ -237,6 +251,17 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     setSelectedPlaces(prev => prev.filter(p => p.id !== id));
   }, []);
 
+  const addPlaceFromChat = useCallback(
+    (place: SelectedPlace) => {
+      if (selectedPlaces.some(p => p.id === place.id)) {
+        return;
+      }
+      setSelectedPlaces(prev => [...prev, place]);
+      mapRef.current?.flyTo(place.coordinates, 14);
+    },
+    [selectedPlaces],
+  );
+
   const clearSearch = useCallback(() => {
     setQuery('');
     setResults([]);
@@ -245,7 +270,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
 
   // ─── Auto-fit selection markers ───
   useEffect(() => {
-    if (mode !== 'selection' || selectedPlaces.length < 2) {
+    if (mode !== 'selection' || selectedPlaces.length < 1) {
       return;
     }
     const lngs = selectedPlaces.map(p => p.coordinates[0]);
@@ -259,17 +284,15 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
 
   // ─── Generate itinerary ───
   const handleGenerate = useCallback(async () => {
-    if (selectedPlaces.length < 2) {
+    if (selectedPlaces.length < 1) {
       return;
     }
     setGenerating(true);
     setError(null);
     setWarnings([]);
     try {
-      const response = await fetchWithRetry(
-        () => generateItinerary(selectedPlaces),
-        3,
-      );
+      const userCoords: [number, number] = [location.longitude, location.latitude];
+      const response = await generateLocalItinerary(selectedPlaces, userCoords);
       setItinerary(response.itinerary);
       setWarnings(response.warnings);
       setActiveStopIndex(0);
@@ -280,19 +303,17 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     } finally {
       setGenerating(false);
     }
-  }, [selectedPlaces]);
+  }, [selectedPlaces, location]);
 
   // ─── Pull-to-refresh ───
   const handleRefresh = useCallback(async () => {
-    if (selectedPlaces.length < 2) {
+    if (selectedPlaces.length < 1) {
       return;
     }
     setRefreshing(true);
     try {
-      const response = await fetchWithRetry(
-        () => generateItinerary(selectedPlaces),
-        2,
-      );
+      const userCoords: [number, number] = [location.longitude, location.latitude];
+      const response = await generateLocalItinerary(selectedPlaces, userCoords);
       setItinerary(response.itinerary);
       setWarnings(response.warnings);
       setActiveStopIndex(0);
@@ -302,7 +323,115 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     } finally {
       setRefreshing(false);
     }
-  }, [selectedPlaces]);
+  }, [selectedPlaces, location]);
+
+  // ─── Switch transport mode on a segment ───
+  const switchSegmentMode = useCallback(
+    async (segIndex: number, newMode: TravelMode) => {
+      if (!itinerary) {
+        return;
+      }
+
+      const segment =
+        segIndex === -1 ? itinerary.initialRoute : itinerary.routes[segIndex];
+      if (!segment || segment.mode === newMode) {
+        return;
+      }
+
+      const cached = segment.alternatives?.[newMode];
+      if (cached) {
+        applyModeSwitch(segIndex, newMode, cached);
+        return;
+      }
+
+      setLoadingModes(prev => ({...prev, [segIndex]: newMode}));
+      try {
+        const from =
+          segIndex === -1 && itinerary.userLocation
+            ? itinerary.userLocation
+            : itinerary.stops[segIndex].coordinates;
+        const to =
+          segIndex === -1
+            ? itinerary.stops[0].coordinates
+            : itinerary.stops[segIndex + 1].coordinates;
+        const result = await fetchDirections(from, to, newMode);
+        applyModeSwitch(segIndex, newMode, result);
+      } catch {
+        setError(`Could not load ${newMode} route`);
+      } finally {
+        setLoadingModes(prev => ({...prev, [segIndex]: null}));
+      }
+    },
+    [itinerary],
+  );
+
+  const applyModeSwitch = useCallback(
+    (segIndex: number, newMode: TravelMode, option: RouteOption) => {
+      setItinerary(prev => {
+        if (!prev) {
+          return prev;
+        }
+
+        if (segIndex === -1 && prev.initialRoute) {
+          const old = prev.initialRoute;
+          const alts = {...(old.alternatives || {})};
+          if (!alts[old.mode]) {
+            alts[old.mode] = {
+              durationMinutes: old.durationMinutes,
+              distanceMeters: old.distanceMeters,
+              geometry: old.geometry,
+            };
+          }
+          alts[newMode] = option;
+
+          const updatedInitial: RouteSegment = {
+            ...old,
+            mode: newMode,
+            durationMinutes: option.durationMinutes,
+            distanceMeters: option.distanceMeters,
+            geometry: option.geometry,
+            alternatives: alts,
+          };
+
+          const totalDuration =
+            prev.stops.reduce((s, stop) => s + stop.duration, 0) +
+            prev.routes.reduce((s, r) => s + r.durationMinutes, 0) +
+            updatedInitial.durationMinutes;
+
+          return {...prev, initialRoute: updatedInitial, totalDuration};
+        }
+
+        const routes = [...prev.routes];
+        const old = routes[segIndex];
+        const alts = {...(old.alternatives || {})};
+        if (!alts[old.mode]) {
+          alts[old.mode] = {
+            durationMinutes: old.durationMinutes,
+            distanceMeters: old.distanceMeters,
+            geometry: old.geometry,
+          };
+        }
+        alts[newMode] = option;
+
+        routes[segIndex] = {
+          ...old,
+          mode: newMode,
+          durationMinutes: option.durationMinutes,
+          distanceMeters: option.distanceMeters,
+          geometry: option.geometry,
+          alternatives: alts,
+        };
+
+        const totalDuration =
+          prev.stops.reduce((s, stop) => s + stop.duration, 0) +
+          routes.reduce((s, r) => s + r.durationMinutes, 0) +
+          (prev.initialRoute?.durationMinutes ?? 0);
+
+        return {...prev, routes, totalDuration};
+      });
+    },
+    [],
+  );
 
   // ─── Back to selection ───
   const handleBackToSelection = useCallback(() => {
@@ -324,6 +453,16 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
       return [];
     }
     const items: ListItem[] = [];
+
+    if (itinerary.initialRoute) {
+      items.push({
+        type: 'segment',
+        segment: itinerary.initialRoute,
+        segmentIndex: -1,
+        key: 'seg-initial',
+      });
+    }
+
     itinerary.stops.forEach((stop, index) => {
       items.push({type: 'stop', stop, key: `stop-${stop.id}`});
       const segment = itinerary.routes[index];
@@ -331,6 +470,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
         items.push({
           type: 'segment',
           segment,
+          segmentIndex: index,
           key: `seg-${segment.fromStopId}`,
         });
       }
@@ -350,16 +490,63 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
           />
         );
       }
-      if (item.type === 'segment' && item.segment) {
+      if (item.type === 'segment' && item.segment && item.segmentIndex != null) {
         const seg = item.segment;
+        const segIdx = item.segmentIndex;
+        const isInitial = segIdx === -1;
         return (
           <View style={styles.segRow}>
             <View style={styles.segLine} />
-            <View style={styles.segBadge}>
-              <Text style={styles.segIcon}>{TRAVEL_ICONS[seg.mode]}</Text>
-              <Text style={styles.segText}>
-                {formatDuration(seg.durationMinutes)} ·{' '}
-                {formatDistance(seg.distanceMeters)} {seg.mode}
+            <View style={styles.segContent}>
+              {isInitial && (
+                <Text style={styles.segLabel}>From your location</Text>
+              )}
+              <View style={styles.modeTabs}>
+                {ALL_MODES.map(m => {
+                  const isActive = seg.mode === m;
+                  const isLoading = loadingModes[segIdx] === m;
+                  const alt = seg.alternatives?.[m];
+                  const dur = isActive
+                    ? seg.durationMinutes
+                    : alt?.durationMinutes;
+
+                  return (
+                    <TouchableOpacity
+                      key={m}
+                      style={[
+                        styles.modeTab,
+                        isActive && {backgroundColor: `${MODE_COLORS[m]}18`},
+                      ]}
+                      onPress={() => switchSegmentMode(segIdx, m)}
+                      disabled={isActive || !!isLoading}
+                      activeOpacity={0.7}>
+                      {isLoading ? (
+                        <ActivityIndicator
+                          size={12}
+                          color={MODE_COLORS[m]}
+                        />
+                      ) : (
+                        <Ionicons
+                          name={MODE_ICONS[m]}
+                          size={14}
+                          color={isActive ? MODE_COLORS[m] : '#9CA3AF'}
+                        />
+                      )}
+                      {dur != null && (
+                        <Text
+                          style={[
+                            styles.modeTabText,
+                            {color: isActive ? MODE_COLORS[m] : '#9CA3AF'},
+                          ]}>
+                          {formatDuration(dur)}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={styles.segDistance}>
+                {formatDistance(seg.distanceMeters)}
               </Text>
             </View>
           </View>
@@ -367,7 +554,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
       }
       return null;
     },
-    [activeStopIndex],
+    [activeStopIndex, loadingModes, switchSegmentMode],
   );
 
   const renderSearchResult = useCallback(
@@ -382,15 +569,19 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
           activeOpacity={0.7}
           disabled={alreadyAdded || retrieving}>
           <View style={styles.resultPin}>
-            <Text style={styles.resultPinIcon}>📍</Text>
+            <Ionicons name="location" size={14} color="#6B7280" />
           </View>
           <View style={styles.resultContent}>
-            <Text
-              style={[styles.resultName, alreadyAdded && styles.resultAdded]}
-              numberOfLines={1}>
-              {item.name}
-              {alreadyAdded ? '  ✓ Added' : ''}
-            </Text>
+            <View style={styles.resultNameRow}>
+              <Text
+                style={[styles.resultName, alreadyAdded && styles.resultAdded]}
+                numberOfLines={1}>
+                {item.name}
+              </Text>
+              {alreadyAdded && (
+                <Ionicons name="checkmark-circle" size={16} color="#10B981" style={styles.resultAddedIcon} />
+              )}
+            </View>
             <Text style={styles.resultAddress} numberOfLines={1}>
               {item.address}
             </Text>
@@ -420,6 +611,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
           selectedPlaces={mode === 'selection' ? selectedPlaces : []}
           itinerary={mode === 'itinerary' ? itinerary : null}
           activeStopIndex={activeStopIndex}
+          userLocation={[location.longitude, location.latitude]}
           onMarkerPress={handleMarkerPress}
           onLocationUpdate={onLocationUpdate}
         />
@@ -436,15 +628,13 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
             style={[styles.fab, isDark && styles.fabDark]}
             onPress={() => navigation.openDrawer()}
             activeOpacity={0.8}>
-            <Text style={[styles.fabIcon, isDark && styles.fabIconDark]}>
-              ☰
-            </Text>
+            <Ionicons name="menu" size={22} color={isDark ? '#F9FAFB' : '#1F2937'} />
           </TouchableOpacity>
 
           {mode === 'selection' && (
             <View style={styles.searchWrapper}>
               <View style={[styles.searchBar, isDark && styles.searchBarDark]}>
-                <Text style={styles.searchIcon}>🔍</Text>
+                <Ionicons name="search" size={18} color={isDark ? '#9CA3AF' : '#6B7280'} style={styles.searchIcon} />
                 <TextInput
                   style={[
                     styles.searchInput,
@@ -462,8 +652,8 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
                   <ActivityIndicator size="small" color="#6B7280" />
                 )}
                 {query.length > 0 && !searching && !retrieving && (
-                  <TouchableOpacity onPress={clearSearch}>
-                    <Text style={styles.clearBtn}>✕</Text>
+                  <TouchableOpacity onPress={clearSearch} hitSlop={8}>
+                    <Ionicons name="close-circle" size={20} color="#9CA3AF" />
                   </TouchableOpacity>
                 )}
               </View>
@@ -488,9 +678,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
               style={[styles.fab, isDark && styles.fabDark]}
               onPress={handleBackToSelection}
               activeOpacity={0.8}>
-              <Text style={[styles.fabIcon, isDark && styles.fabIconDark]}>
-                ←
-              </Text>
+              <Ionicons name="arrow-back" size={22} color={isDark ? '#F9FAFB' : '#1F2937'} />
             </TouchableOpacity>
           )}
         </View>
@@ -500,11 +688,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
           <View
             style={[styles.chipsContainer, {top: topOffset + 56}]}
             pointerEvents="box-none">
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipsScroll}
-              keyboardShouldPersistTaps="handled">
+            <View style={styles.chipsWrap}>
               {selectedPlaces.map((place, index) => (
                 <View
                   key={place.id}
@@ -520,16 +704,16 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
                   <TouchableOpacity
                     onPress={() => removePlace(place.id)}
                     hitSlop={{top: 8, bottom: 8, left: 4, right: 8}}>
-                    <Text style={styles.chipRemove}>✕</Text>
+                    <Ionicons name="close" size={16} color="#9CA3AF" />
                   </TouchableOpacity>
                 </View>
               ))}
-            </ScrollView>
+            </View>
           </View>
         )}
 
         {/* Generate button */}
-        {mode === 'selection' && selectedPlaces.length >= 2 && !chatVisible && (
+        {mode === 'selection' && selectedPlaces.length >= 1 && !chatVisible && (
           <View
             style={[styles.generateContainer, {bottom: insets.bottom + 86}]}
             pointerEvents="box-none">
@@ -542,7 +726,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <Text style={styles.generateText}>
-                  Generate Route ({selectedPlaces.length} places)
+                  Generate Route ({selectedPlaces.length} {selectedPlaces.length === 1 ? 'place' : 'places'})
                 </Text>
               )}
             </TouchableOpacity>
@@ -590,10 +774,12 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
                 styles.proximityBadge,
                 {bottom: insets.bottom + 220},
               ]}>
-              <Text style={styles.proximityText}>
-                📍 {Math.round(geofence.distanceToNearest)}m to{' '}
-                {geofence.nearestStop.name}
-              </Text>
+              <View style={styles.proximityRow}>
+                <Ionicons name="location" size={14} color="#FFFFFF" style={styles.proximityIcon} />
+                <Text style={styles.proximityText}>
+                  {Math.round(geofence.distanceToNearest)}m to {geofence.nearestStop.name}
+                </Text>
+              </View>
             </View>
           )}
 
@@ -608,9 +794,9 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
               activeOpacity={0.85}>
               <View style={styles.chatTriggerDot} />
               <Text style={[styles.chatTriggerText, isDark && styles.chatTriggerTextDark]}>
-                Chat with AI
+                Ask Milo
               </Text>
-              <Text style={styles.chatTriggerArrow}>↑</Text>
+              <Ionicons name="chevron-up" size={18} color="#3B82F6" style={styles.chatTriggerArrow} />
             </TouchableOpacity>
           </View>
         )}
@@ -692,6 +878,13 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
       <AIChatOverlay
         visible={chatVisible}
         onClose={() => setChatVisible(false)}
+        selectedPlaces={selectedPlaces}
+        onAddPlace={addPlaceFromChat}
+        onRemovePlace={removePlace}
+        onGenerateRoute={() => {
+          setChatVisible(false);
+          setTimeout(() => handleGenerate(), 400);
+        }}
       />
     </View>
   );
@@ -710,6 +903,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     zIndex: 20,
   },
+  searchIcon: {marginRight: 8},
   fab: {
     width: 44,
     height: 44,
@@ -725,8 +919,6 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   fabDark: {backgroundColor: '#1F2937'},
-  fabIcon: {fontSize: 20, color: '#1F2937'},
-  fabIconDark: {color: '#F9FAFB'},
 
   // Search
   searchWrapper: {flex: 1, zIndex: 30},
@@ -744,10 +936,10 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   searchBarDark: {backgroundColor: '#1F2937'},
-  searchIcon: {fontSize: 14, marginRight: 8},
   searchInput: {flex: 1, fontSize: 15, color: '#1F2937', paddingVertical: 0},
   searchInputDark: {color: '#F9FAFB'},
-  clearBtn: {fontSize: 14, color: '#9CA3AF', padding: 4},
+  resultNameRow: {flex: 1, flexDirection: 'row', alignItems: 'center'},
+  resultAddedIcon: {marginLeft: 6},
 
   dropdown: {
     marginTop: 6,
@@ -779,7 +971,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 10,
   },
-  resultPinIcon: {fontSize: 14},
   resultContent: {flex: 1},
   resultName: {fontSize: 14, fontWeight: '600', color: '#1F2937'},
   resultAdded: {color: '#10B981'},
@@ -787,7 +978,13 @@ const styles = StyleSheet.create({
 
   // Chips
   chipsContainer: {position: 'absolute', left: 0, right: 0, zIndex: 15},
-  chipsScroll: {paddingHorizontal: 16, paddingVertical: 4},
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    gap: 8,
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -796,7 +993,6 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
     paddingRight: 10,
     paddingVertical: 6,
-    marginRight: 8,
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 1},
     shadowOpacity: 0.12,
@@ -822,7 +1018,6 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   chipNameDark: {color: '#F9FAFB'},
-  chipRemove: {fontSize: 12, color: '#9CA3AF', fontWeight: '700'},
 
   // Generate button
   generateContainer: {
@@ -899,6 +1094,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   proximityText: {color: '#FFFFFF', fontSize: 13, fontWeight: '600'},
 
@@ -936,11 +1133,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   chatTriggerTextDark: {color: '#F9FAFB'},
-  chatTriggerArrow: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#3B82F6',
-  },
+  chatTriggerArrow: {marginLeft: 4},
 
   // Bottom sheet
   sheetBg: {
@@ -972,26 +1165,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 30,
-    marginVertical: 4,
+    marginVertical: 6,
     marginHorizontal: 16,
   },
   segLine: {
     width: 2,
-    height: 28,
+    height: 36,
     backgroundColor: '#E5E7EB',
     borderRadius: 1,
-    marginRight: 14,
+    marginRight: 12,
   },
-  segBadge: {
+  segContent: {flex: 1},
+  segLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#3B82F6',
+    marginBottom: 4,
+  },
+  modeTabs: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 4,
   },
-  segIcon: {fontSize: 14, marginRight: 6},
-  segText: {fontSize: 12, color: '#6B7280'},
+  modeTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    gap: 4,
+  },
+  modeTabText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  segDistance: {
+    fontSize: 10,
+    color: '#9CA3AF',
+    marginTop: 2,
+    marginLeft: 8,
+  },
 
   // Loading overlay
   loadingOverlay: {

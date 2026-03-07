@@ -1,14 +1,15 @@
 import React, {useCallback, useEffect, useRef} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {BottomSheetFlatList, type BottomSheetFlatListMethods} from '@gorhom/bottom-sheet';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import useItineraryStore from '../../store/useItineraryStore';
 import type {ItineraryStop, RouteSegment, TravelMode} from '../../types/itinerary';
 import {formatDuration, formatDistance} from '../../utils/time';
 import ItineraryCard from './ItineraryCard';
 
-const TRAVEL_ICONS: Record<TravelMode, string> = {
-  walk: '🚶',
-  transit: '🚇',
+const TRAVEL_ICON_NAMES: Record<TravelMode, string> = {
+  walk: 'walk',
+  transit: 'train',
 };
 
 const TRAVEL_LABELS: Record<TravelMode, string> = {
@@ -137,9 +138,7 @@ function TravelSegmentRow({segment}: {segment: RouteSegment}) {
     <View style={styles.segmentContainer}>
       <View style={styles.segmentLine} />
       <View style={styles.segmentBadge}>
-        <Text style={styles.segmentIcon}>
-          {TRAVEL_ICONS[segment.mode]}
-        </Text>
+        <Ionicons name={TRAVEL_ICON_NAMES[segment.mode] as 'walk' | 'train'} size={14} color="#6B7280" style={styles.segmentIcon} />
         <Text style={styles.segmentText}>
           {formatDuration(segment.durationMinutes)} ·{' '}
           {formatDistance(segment.distanceMeters)}{' '}
@@ -153,7 +152,7 @@ function TravelSegmentRow({segment}: {segment: RouteSegment}) {
 function EmptyState() {
   return (
     <View style={styles.emptyContainer}>
-      <Text style={styles.emptyIcon}>🗺️</Text>
+      <Ionicons name="map" size={48} color="#9CA3AF" style={styles.emptyIcon} />
       <Text style={styles.emptyTitle}>No Itinerary Loaded</Text>
       <Text style={styles.emptyMessage}>
         Your AI-generated travel plan will appear here.
@@ -213,10 +212,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  segmentIcon: {
-    fontSize: 14,
-    marginRight: 6,
-  },
+  segmentIcon: {marginRight: 6},
   segmentText: {
     fontSize: 12,
     color: '#6B7280',
@@ -228,10 +224,7 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
     paddingHorizontal: 32,
   },
-  emptyIcon: {
-    fontSize: 48,
-    marginBottom: 16,
-  },
+  emptyIcon: {marginBottom: 16},
   emptyTitle: {
     fontSize: 18,
     fontWeight: '600',

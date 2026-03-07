@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {DrawerScreenProps} from '@react-navigation/drawer';
 import type {DrawerParamList} from '../types/navigation';
 import useDraftsStore from '../store/useDraftsStore';
@@ -72,7 +73,7 @@ function DraftCard({
       activeOpacity={0.8}>
       <View style={styles.cardLeft}>
         <View style={styles.cardIcon}>
-          <Text style={styles.cardIconText}>📋</Text>
+          <Ionicons name="clipboard" size={20} color={isDark ? '#93C5FD' : '#3B82F6'} />
         </View>
       </View>
       <View style={styles.cardContent}>
@@ -82,7 +83,10 @@ function DraftCard({
           {item.name}
         </Text>
         <View style={styles.cardMetaRow}>
-          <Text style={styles.cardCity}>📍 {item.city}</Text>
+          <View style={styles.cardCityRow}>
+            <Ionicons name="location" size={12} color="#6B7280" style={styles.cardCityIcon} />
+            <Text style={styles.cardCity}>{item.city}</Text>
+          </View>
           <Text style={styles.cardDot}>·</Text>
           <Text style={styles.cardStops}>
             {item.stopCount} {item.stopCount === 1 ? 'stop' : 'stops'}
@@ -129,7 +133,7 @@ export default function DraftsScreen({navigation}: Props) {
 
   const renderEmpty = () => (
     <View style={styles.empty}>
-      <Text style={styles.emptyIcon}>📝</Text>
+      <Ionicons name="document-text" size={48} color={isDark ? '#6B7280' : '#9CA3AF'} style={styles.emptyIcon} />
       <Text style={[styles.emptyTitle, isDark && styles.textLight]}>
         No drafts yet
       </Text>
@@ -152,9 +156,7 @@ export default function DraftsScreen({navigation}: Props) {
           onPress={() => navigation.openDrawer()}
           style={styles.headerBtn}
           hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-          <Text style={[styles.headerBtnText, isDark && styles.textLight]}>
-            ☰
-          </Text>
+          <Ionicons name="menu" size={24} color={isDark ? '#F9FAFB' : '#1F2937'} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={[styles.headerTitle, isDark && styles.textLight]}>
@@ -304,10 +306,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  cardIconText: {fontSize: 20},
   cardContent: {flex: 1},
   cardName: {fontSize: 16, fontWeight: '700', color: '#1F2937', marginBottom: 4},
   cardMetaRow: {flexDirection: 'row', alignItems: 'center', marginBottom: 4},
+  cardCityRow: {flexDirection: 'row', alignItems: 'center'},
+  cardCityIcon: {marginRight: 4},
   cardCity: {fontSize: 13, color: '#6B7280'},
   cardDot: {fontSize: 13, color: '#D1D5DB', marginHorizontal: 6},
   cardStops: {fontSize: 13, color: '#6B7280'},
@@ -321,7 +324,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 40,
   },
-  emptyIcon: {fontSize: 48, marginBottom: 16},
+  emptyIcon: {marginBottom: 16},
   emptyTitle: {fontSize: 18, fontWeight: '700', color: '#1F2937', marginBottom: 8},
   emptySubtext: {
     fontSize: 14,

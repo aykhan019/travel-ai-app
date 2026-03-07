@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../types/navigation';
 import useAuthStore from '../store/useAuthStore';
@@ -58,7 +59,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
         ]}
         keyboardShouldPersistTaps="handled">
         <View style={styles.logoSection}>
-          <Text style={styles.logoIcon}>🗺️</Text>
+          <Ionicons name="map" size={64} color="#3B82F6" style={styles.logoIcon} />
           <Text style={styles.logoTitle}>TravelAI</Text>
           <Text style={styles.logoSubtitle}>
             AI-powered travel, made effortless.
@@ -151,10 +152,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 48,
   },
-  logoIcon: {
-    fontSize: 56,
-    marginBottom: 12,
-  },
+  logoIcon: {marginBottom: 12},
   logoTitle: {
     fontSize: 32,
     fontWeight: '800',
