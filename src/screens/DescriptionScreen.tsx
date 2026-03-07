@@ -12,9 +12,7 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {RootStackParamList} from '../types/navigation';
-import {ONBOARDING_KEY} from './GateScreen';
 
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Description'>;
@@ -88,7 +86,6 @@ export default function DescriptionScreen({navigation}: Props) {
   const viewConfig = useRef({viewAreaCoveragePercentThreshold: 50}).current;
 
   const completeOnboarding = useCallback(async () => {
-    await AsyncStorage.setItem(ONBOARDING_KEY, 'true');
     navigation.replace('Login');
   }, [navigation]);
 

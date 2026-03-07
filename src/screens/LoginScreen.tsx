@@ -20,7 +20,7 @@ type LoginScreenProps = {
 
 export default function LoginScreen({navigation}: LoginScreenProps) {
   const insets = useSafeAreaInsets();
-  const {login, signup} = useAuthStore();
+  const {login, signup, isLoading} = useAuthStore();
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [name, setName] = useState('');
@@ -28,7 +28,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit() {
+  async function handleSubmit() {
     setError(null);
     if (!email.trim() || !password.trim()) {
       setError('Please fill in all fields.');
@@ -39,12 +39,16 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
       return;
     }
 
-    if (isSignUp) {
-      signup(name.trim(), email.trim(), password);
-    } else {
-      login(email.trim(), password);
+    try {
+      if (isSignUp) {
+        await signup(name.trim(), email.trim(), password);
+      } else {
+        await login(email.trim(), password);
+      }
+      navigation.replace('Main');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed');
     }
-    navigation.replace('Main');
   }
 
   return (
@@ -80,6 +84,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
                 value={name}
                 onChangeText={setName}
                 autoCapitalize="words"
+                editable={!isLoading}
               />
             </View>
           )}
@@ -94,6 +99,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              editable={!isLoading}
             />
           </View>
 
@@ -106,6 +112,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
               value={password}
               onChangeText={setPassword}
               secureTextEntry
+              editable={!isLoading}
             />
           </View>
 
@@ -114,9 +121,10 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
           <TouchableOpacity
             style={styles.submitButton}
             onPress={handleSubmit}
+            disabled={isLoading}
             activeOpacity={0.8}>
             <Text style={styles.submitText}>
-              {isSignUp ? 'Sign Up' : 'Log In'}
+              {isLoading ? 'Please wait...' : isSignUp ? 'Sign Up' : 'Log In'}
             </Text>
           </TouchableOpacity>
 
@@ -125,7 +133,8 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
             onPress={() => {
               setIsSignUp(!isSignUp);
               setError(null);
-            }}>
+            }}
+            disabled={isLoading}>
             <Text style={styles.toggleText}>
               {isSignUp
                 ? 'Already have an account? Log In'

@@ -2,6 +2,7 @@ import React, {useEffect} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {RootStackParamList} from '../types/navigation';
 import useAuthStore from '../store/useAuthStore';
 
@@ -25,12 +26,17 @@ export default function GateScreen() {
     if (!isHydrated) {
       return;
     }
-    if (isLoggedIn) {
-      navigation.reset({index: 0, routes: [{name: 'Main'}]});
-      return;
-    }
 
-    navigation.reset({index: 0, routes: [{name: 'Description'}]});
+    (async () => {
+      if (isLoggedIn) {
+        navigation.reset({index: 0, routes: [{name: 'Main'}]});
+        return;
+      }
+
+      // Logged-out users should always see onboarding first.
+      await AsyncStorage.removeItem(ONBOARDING_KEY);
+      navigation.reset({index: 0, routes: [{name: 'Description'}]});
+    })();
   }, [isHydrated, isLoggedIn, navigation]);
 
   return (

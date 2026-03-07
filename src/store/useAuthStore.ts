@@ -1,4 +1,13 @@
 import {create} from 'zustand';
+import {
+  clearAccessToken,
+  getAccessToken,
+  loginRequest,
+  meRequest,
+  saveAccessToken,
+  signupRequest,
+  updateMeRequest,
+} from '../services/auth';
 
 interface UserProfile {
   name: string;
@@ -8,13 +17,17 @@ interface UserProfile {
 }
 
 interface AuthState {
+  isHydrated: boolean;
   isLoggedIn: boolean;
+  isLoading: boolean;
   profile: UserProfile;
+  accessToken: string | null;
 
-  login: (email: string, _password: string) => void;
-  signup: (name: string, email: string, _password: string) => void;
-  logout: () => void;
-  updateProfile: (updates: Partial<UserProfile>) => void;
+  hydrateSession: () => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  updateProfile: (updates: Partial<UserProfile>) => Promise<void>;
 }
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -25,28 +38,124 @@ const DEFAULT_PROFILE: UserProfile = {
 };
 
 const useAuthStore = create<AuthState>(set => ({
+  isHydrated: false,
   isLoggedIn: false,
+  isLoading: false,
   profile: DEFAULT_PROFILE,
+  accessToken: null,
 
-  login: (email: string, _password: string) =>
-    set(state => ({
-      isLoggedIn: true,
-      profile: {...state.profile, email},
-    })),
+  hydrateSession: async () => {
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        set({isHydrated: true, isLoggedIn: false, accessToken: null});
+        return;
+      }
 
-  signup: (name: string, email: string, _password: string) =>
+      const profile = await meRequest(token);
+      set({
+        isHydrated: true,
+        isLoggedIn: true,
+        accessToken: token,
+        profile: {
+          name: profile.name || '',
+          email: profile.email || '',
+          homeCity: profile.homeCity || '',
+          preferences: profile.preferences || [],
+        },
+      });
+    } catch {
+      await clearAccessToken();
+      set({
+        isHydrated: true,
+        isLoggedIn: false,
+        accessToken: null,
+        profile: DEFAULT_PROFILE,
+      });
+    }
+  },
+
+  login: async (email: string, password: string) => {
+    set({isLoading: true});
+    try {
+      const response = await loginRequest(email, password);
+      const token = response.session?.access_token;
+      if (!token) {
+        throw new Error('No access token returned from login');
+      }
+      await saveAccessToken(token);
+      const profile = await meRequest(token);
+
+      set({
+        isLoggedIn: true,
+        accessToken: token,
+        profile: {
+          name: profile.name || '',
+          email: profile.email || email,
+          homeCity: profile.homeCity || '',
+          preferences: profile.preferences || [],
+        },
+      });
+    } finally {
+      set({isLoading: false});
+    }
+  },
+
+  signup: async (name: string, email: string, password: string) => {
+    set({isLoading: true});
+    try {
+      const response = await signupRequest(name, email, password);
+      const token = response.session?.access_token;
+      if (!token) {
+        throw new Error('Signup succeeded but no active session was returned');
+      }
+      await saveAccessToken(token);
+      const profile = await meRequest(token);
+
+      set({
+        isLoggedIn: true,
+        accessToken: token,
+        profile: {
+          name: profile.name || name,
+          email: profile.email || email,
+          homeCity: profile.homeCity || '',
+          preferences: profile.preferences || [],
+        },
+      });
+    } finally {
+      set({isLoading: false});
+    }
+  },
+
+  logout: async () => {
+    await clearAccessToken();
     set({
-      isLoggedIn: true,
-      profile: {...DEFAULT_PROFILE, name, email},
-    }),
+      isLoggedIn: false,
+      accessToken: null,
+      profile: DEFAULT_PROFILE,
+    });
+  },
 
-  logout: () =>
-    set({isLoggedIn: false, profile: DEFAULT_PROFILE}),
-
-  updateProfile: (updates: Partial<UserProfile>) =>
-    set(state => ({
-      profile: {...state.profile, ...updates},
-    })),
+  updateProfile: async (updates: Partial<UserProfile>) => {
+    const token = useAuthStore.getState().accessToken;
+    if (!token) {
+      throw new Error('You are not authenticated');
+    }
+    set({isLoading: true});
+    try {
+      const profile = await updateMeRequest(token, updates);
+      set({
+        profile: {
+          name: profile.name || '',
+          email: profile.email || '',
+          homeCity: profile.homeCity || '',
+          preferences: profile.preferences || [],
+        },
+      });
+    } finally {
+      set({isLoading: false});
+    }
+  },
 }));
 
 export default useAuthStore;

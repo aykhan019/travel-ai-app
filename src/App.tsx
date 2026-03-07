@@ -1,9 +1,16 @@
-import React from 'react';
+import React, {useEffect} from 'react';
+import {AppState} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
-import {NavigationContainer} from '@react-navigation/native';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import {createDrawerNavigator} from '@react-navigation/drawer';
+import {
+  createDrawerNavigator,
+  type DrawerContentComponentProps,
+} from '@react-navigation/drawer';
 import type {RootStackParamList, DrawerParamList} from './types/navigation';
 import GateScreen from './screens/GateScreen';
 import DescriptionScreen from './screens/DescriptionScreen';
@@ -13,14 +20,20 @@ import AccountScreen from './screens/AccountScreen';
 import PopularRoutesScreen from './screens/PopularRoutesScreen';
 import DraftsScreen from './screens/DraftsScreen';
 import CustomDrawerContent from './components/navigation/CustomDrawerContent';
+import useAuthStore from './store/useAuthStore';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Drawer = createDrawerNavigator<DrawerParamList>();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+function renderDrawerContent(props: DrawerContentComponentProps) {
+  return <CustomDrawerContent {...props} />;
+}
 
 function DrawerNavigator() {
   return (
     <Drawer.Navigator
-      drawerContent={props => <CustomDrawerContent {...props} />}
+      drawerContent={renderDrawerContent}
       screenOptions={{
         headerShown: false,
         drawerType: 'front',
@@ -36,10 +49,30 @@ function DrawerNavigator() {
 }
 
 export default function App(): React.JSX.Element {
+  const isLoggedIn = useAuthStore(s => s.isLoggedIn);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active' || isLoggedIn || !navigationRef.isReady()) {
+        return;
+      }
+
+      const current = navigationRef.getCurrentRoute()?.name;
+      if (current !== 'Description') {
+        navigationRef.reset({
+          index: 0,
+          routes: [{name: 'Description'}],
+        });
+      }
+    });
+
+    return () => sub.remove();
+  }, [isLoggedIn]);
+
   return (
     <GestureHandlerRootView style={{flex: 1}}>
       <SafeAreaProvider>
-        <NavigationContainer>
+        <NavigationContainer ref={navigationRef}>
           <Stack.Navigator
             initialRouteName="Gate"
             screenOptions={{headerShown: false, animation: 'none'}}>
