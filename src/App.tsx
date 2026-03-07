@@ -5,6 +5,7 @@ import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createDrawerNavigator} from '@react-navigation/drawer';
 import type {RootStackParamList, DrawerParamList} from './types/navigation';
+import GateScreen from './screens/GateScreen';
 import DescriptionScreen from './screens/DescriptionScreen';
 import LoginScreen from './screens/LoginScreen';
 import MainMapScreen from './screens/MainMapScreen';
@@ -40,8 +41,9 @@ export default function App(): React.JSX.Element {
       <SafeAreaProvider>
         <NavigationContainer>
           <Stack.Navigator
-            initialRouteName="Description"
-            screenOptions={{headerShown: false}}>
+            initialRouteName="Gate"
+            screenOptions={{headerShown: false, animation: 'none'}}>
+            <Stack.Screen name="Gate" component={GateScreen} />
             <Stack.Screen name="Description" component={DescriptionScreen} />
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen
