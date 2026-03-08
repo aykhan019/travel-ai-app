@@ -15,6 +15,41 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../types/navigation';
+import Icon from 'react-native-vector-icons/Ionicons';
+import Svg, {Path} from 'react-native-svg';
+import ReAnimated, {
+  FadeInDown,
+  FadeOutUp,
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  Easing,
+} from 'react-native-reanimated';
+
+const SMOOTH_LAYOUT = LinearTransition.duration(250).easing(Easing.out(Easing.ease));
+
+function GoogleLogo({size = 18}: {size?: number}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 48 48">
+      <Path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <Path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <Path
+        fill="#FBBC05"
+        d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.19a24.09 24.09 0 0 0 0 21.56l7.98-6.19z"
+      />
+      <Path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </Svg>
+  );
+}
 import useAuthStore from '../store/useAuthStore';
 import {generateUniqueHandle} from '../utils/generateHandle';
 import {
@@ -224,7 +259,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.logoContainer}>
-              <Text style={styles.logoEmoji}>🗺️</Text>
+              <Icon name="compass" size={36} color="#007AFF" />
             </View>
             <Text style={styles.appName}>Travide</Text>
             <Text style={styles.tagline}>
@@ -236,9 +271,17 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
 
           {/* Auth Card */}
           <Animated.View style={[styles.card, {opacity: fadeAnim}]}>
-            <Text style={styles.cardTitle}>
-              {isLogin ? 'Log In' : 'Create Account'}
-            </Text>
+            <View style={styles.cardTitleContainer}>
+              <Text style={styles.cardTitle}>
+                {isLogin ? 'Welcome Back' : 'Join Travide'}
+              </Text>
+              <Text style={styles.cardSubtitle}>
+                {isLogin
+                  ? 'Sign in to continue your adventure'
+                  : 'Create your account and start exploring'}
+              </Text>
+              <View style={styles.cardTitleAccent} />
+            </View>
 
             {/* Full Name — signup only */}
             {!isLogin && (
@@ -247,7 +290,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
                 <View style={styles.inputWrapper}>
                   <TextInput
                     style={styles.textInput}
-                    placeholder="Jane Doe"
+                    placeholder="Your full name"
                     placeholderTextColor={C.placeholder}
                     value={fullName}
                     onChangeText={setFullName}
@@ -271,7 +314,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
                 <TextInput
                   ref={emailRef}
                   style={styles.textInput}
-                  placeholder="you@example.com"
+                    placeholder="traveler@email.com"
                   placeholderTextColor={C.placeholder}
                   value={email}
                   onChangeText={handleEmailChange}
@@ -284,18 +327,25 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
                 />
               </View>
               {emailError && (
-                <Text style={styles.fieldError}>{emailError}</Text>
+                <ReAnimated.Text
+                  entering={FadeInDown.duration(200)}
+                  exiting={FadeOutUp.duration(150)}
+                  style={styles.fieldError}>
+                  {emailError}
+                </ReAnimated.Text>
               )}
             </View>
 
             {/* Password */}
-            <View style={styles.inputGroup}>
+            <ReAnimated.View
+              layout={SMOOTH_LAYOUT}
+              style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Password</Text>
               <View style={styles.inputWrapper}>
                 <TextInput
                   ref={passwordRef}
                   style={[styles.textInput, styles.textInputWithToggle]}
-                  placeholder="••••••••"
+                  placeholder="✱ ✱ ✱ ✱ ✱ ✱ ✱ ✱"
                   placeholderTextColor={C.placeholder}
                   value={password}
                   onChangeText={setPassword}
@@ -313,15 +363,20 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
                   onPress={() => setPasswordVisible(v => !v)}
                   hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
                   style={styles.eyeButton}>
-                  <Text style={styles.eyeToggle}>
-                    {passwordVisible ? '🙈' : '👁️'}
-                  </Text>
+                  <Icon
+                    name={passwordVisible ? 'eye-off-outline' : 'eye-outline'}
+                    size={20}
+                    color={C.textSecondary}
+                  />
                 </TouchableOpacity>
               </View>
 
               {/* Password Strength Meter — signup only */}
               {!isLogin && password.length > 0 && (
-                <View style={styles.strengthContainer}>
+                <ReAnimated.View
+                  entering={FadeInDown.duration(250)}
+                  exiting={FadeOutUp.duration(200)}
+                  style={styles.strengthContainer}>
                   <View style={styles.strengthBarTrack}>
                     <Animated.View
                       style={[
@@ -343,14 +398,17 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
                     ]}>
                     {passwordStrength.label}
                   </Text>
-                </View>
+                </ReAnimated.View>
               )}
 
               {/* Criteria checklist — signup only, shown until strong */}
               {!isLogin &&
                 password.length > 0 &&
                 passwordStrength.level !== 'strong' && (
-                  <View style={styles.criteriaList}>
+                  <ReAnimated.View
+                    entering={FadeInDown.duration(300)}
+                    exiting={FadeOutUp.duration(200)}
+                    style={styles.criteriaList}>
                     {renderCriterion(
                       '8+ characters',
                       passwordStrength.criteria.minLength,
@@ -371,13 +429,17 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
                       'Special character',
                       passwordStrength.criteria.hasSpecial,
                     )}
-                  </View>
+                  </ReAnimated.View>
                 )}
-            </View>
+            </ReAnimated.View>
 
-            {/* Confirm Password — signup only */}
-            {!isLogin && (
-              <View style={styles.inputGroup}>
+            {/* Confirm Password — signup only, shown after typing password */}
+            {!isLogin && password.length > 0 && (
+              <ReAnimated.View
+                entering={FadeInDown.duration(250).easing(Easing.out(Easing.ease))}
+                exiting={FadeOutUp.duration(200).easing(Easing.in(Easing.ease))}
+                layout={SMOOTH_LAYOUT}
+                style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Confirm Password</Text>
                 <View
                   style={[
@@ -387,7 +449,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
                   <TextInput
                     ref={confirmRef}
                     style={[styles.textInput, styles.textInputWithToggle]}
-                    placeholder="••••••••"
+                    placeholder="✱ ✱ ✱ ✱ ✱ ✱ ✱ ✱"
                     placeholderTextColor={C.placeholder}
                     value={confirmPassword}
                     onChangeText={handleConfirmPasswordChange}
@@ -400,71 +462,89 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
                     onPress={() => setConfirmPasswordVisible(v => !v)}
                     hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
                     style={styles.eyeButton}>
-                    <Text style={styles.eyeToggle}>
-                      {confirmPasswordVisible ? '🙈' : '👁️'}
-                    </Text>
+                    <Icon
+                      name={confirmPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+                      size={20}
+                      color={C.textSecondary}
+                    />
                   </TouchableOpacity>
                 </View>
                 {confirmError && (
-                  <Text style={styles.fieldError}>{confirmError}</Text>
+                  <ReAnimated.Text
+                    entering={FadeIn.duration(200)}
+                    exiting={FadeOut.duration(150)}
+                    style={styles.fieldError}>
+                    {confirmError}
+                  </ReAnimated.Text>
                 )}
-              </View>
+              </ReAnimated.View>
             )}
 
             {/* Error */}
             {error && (
-              <View style={styles.errorContainer}>
+              <ReAnimated.View
+                entering={FadeInDown.duration(250)}
+                exiting={FadeOutUp.duration(200)}
+                style={styles.errorContainer}>
                 <Text style={styles.errorText}>{error}</Text>
-              </View>
+              </ReAnimated.View>
             )}
 
             {/* Primary Submit */}
-            <TouchableOpacity
-              style={[
-                styles.primaryButton,
-                (submitting || (!isLogin && !canSubmitSignup)) &&
-                  styles.primaryButtonDisabled,
-              ]}
-              onPress={handleSubmit}
-              disabled={submitting || (!isLogin && !canSubmitSignup)}
-              activeOpacity={0.85}>
-              {submitting ? (
-                <View style={styles.loadingRow}>
-                  <ActivityIndicator color="#FFFFFF" size="small" />
+            <ReAnimated.View layout={SMOOTH_LAYOUT}>
+              <TouchableOpacity
+                style={[
+                  styles.primaryButton,
+                  (submitting || (!isLogin && !canSubmitSignup)) &&
+                    styles.primaryButtonDisabled,
+                ]}
+                onPress={handleSubmit}
+                disabled={submitting || (!isLogin && !canSubmitSignup)}
+                activeOpacity={0.85}>
+                {submitting ? (
+                  <View style={styles.loadingRow}>
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                    <Text style={styles.primaryButtonText}>
+                      {isLogin ? '  Logging in…' : '  Creating account…'}
+                    </Text>
+                  </View>
+                ) : (
                   <Text style={styles.primaryButtonText}>
-                    {isLogin ? '  Logging in…' : '  Creating account…'}
+                    {isLogin ? 'Log In' : 'Create Account'}
                   </Text>
-                </View>
-              ) : (
-                <Text style={styles.primaryButtonText}>
-                  {isLogin ? 'Log In' : 'Create Account'}
-                </Text>
-              )}
-            </TouchableOpacity>
+                )}
+              </TouchableOpacity>
+            </ReAnimated.View>
 
             {/* Divider */}
-            <View style={styles.dividerRow}>
+            <ReAnimated.View
+              layout={SMOOTH_LAYOUT}
+              style={styles.dividerRow}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>OR</Text>
               <View style={styles.dividerLine} />
-            </View>
+            </ReAnimated.View>
 
             {/* Social Buttons */}
-            <TouchableOpacity
-              style={styles.socialButton}
-              onPress={() => handleComingSoon('Apple')}
-              activeOpacity={0.8}>
-              <Text style={styles.appleIcon}></Text>
-              <Text style={styles.socialButtonText}>Continue with Apple</Text>
-            </TouchableOpacity>
+            <ReAnimated.View layout={SMOOTH_LAYOUT}>
+              <TouchableOpacity
+                style={styles.appleButton}
+                onPress={() => handleComingSoon('Apple')}
+                activeOpacity={0.8}>
+                <Icon name="logo-apple" size={20} color="#FFFFFF" />
+                <Text style={styles.appleButtonText}>Continue with Apple</Text>
+              </TouchableOpacity>
+            </ReAnimated.View>
 
-            <TouchableOpacity
-              style={[styles.socialButton, styles.googleButton]}
-              onPress={() => handleComingSoon('Google')}
-              activeOpacity={0.8}>
-              <Text style={styles.googleIcon}>G</Text>
-              <Text style={styles.socialButtonText}>Continue with Google</Text>
-            </TouchableOpacity>
+            <ReAnimated.View layout={SMOOTH_LAYOUT}>
+              <TouchableOpacity
+                style={styles.googleButton}
+                onPress={() => handleComingSoon('Google')}
+                activeOpacity={0.8}>
+                <GoogleLogo size={18} />
+                <Text style={styles.googleButtonText}>Continue with Google</Text>
+              </TouchableOpacity>
+            </ReAnimated.View>
           </Animated.View>
 
           {/* Toggle */}
@@ -546,9 +626,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 14,
   },
-  logoEmoji: {
-    fontSize: 34,
-  },
   appName: {
     fontSize: 28,
     fontWeight: '800',
@@ -577,11 +654,29 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 6,
   },
+  cardTitleContainer: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
   cardTitle: {
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '800',
     color: C.textPrimary,
-    marginBottom: 22,
+    letterSpacing: -0.4,
+    textAlign: 'center',
+  },
+  cardSubtitle: {
+    fontSize: 13,
+    color: C.textSecondary,
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  cardTitleAccent: {
+    width: 36,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: C.accent,
+    marginTop: 14,
   },
 
   inputGroup: {
@@ -618,9 +713,6 @@ const styles = StyleSheet.create({
   },
   eyeButton: {
     paddingLeft: 8,
-  },
-  eyeToggle: {
-    fontSize: 18,
   },
   fieldError: {
     color: C.error,
@@ -737,7 +829,22 @@ const styles = StyleSheet.create({
     marginHorizontal: 14,
   },
 
-  socialButton: {
+  appleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#000000',
+    borderRadius: 12,
+    height: 50,
+    marginBottom: 10,
+    gap: 10,
+  },
+  appleButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  googleButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -746,23 +853,10 @@ const styles = StyleSheet.create({
     borderColor: C.socialBorder,
     borderRadius: 12,
     height: 50,
-    marginBottom: 10,
-  },
-  googleButton: {
     marginBottom: 0,
+    gap: 10,
   },
-  appleIcon: {
-    fontSize: 20,
-    color: C.textPrimary,
-    marginRight: 10,
-  },
-  googleIcon: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: C.textPrimary,
-    marginRight: 10,
-  },
-  socialButtonText: {
+  googleButtonText: {
     color: C.textPrimary,
     fontSize: 15,
     fontWeight: '600',
