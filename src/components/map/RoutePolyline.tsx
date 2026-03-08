@@ -1,23 +1,17 @@
 import React from 'react';
 import Mapbox from '@rnmapbox/maps';
-import type {RouteSegment} from '../../types/itinerary';
+import type {RouteSegment, TravelMode} from '../../types/itinerary';
 
 interface RoutePolylineProps {
   segment: RouteSegment;
-  index: number;
+  index: number | string;
 }
 
-const ROUTE_STYLES = {
-  walk: {
-    color: '#3B82F6',
-    width: 3,
-    dashArray: [2, 3],
-  },
-  transit: {
-    color: '#10B981',
-    width: 4,
-    dashArray: undefined as number[] | undefined,
-  },
+const ROUTE_STYLES: Record<TravelMode, {color: string; width: number; dashArray?: number[]}> = {
+  walk: {color: '#3B82F6', width: 3, dashArray: [2, 3]},
+  cycle: {color: '#10B981', width: 3, dashArray: [4, 3]},
+  drive: {color: '#F59E0B', width: 4},
+  transit: {color: '#8B5CF6', width: 4},
 };
 
 export default function RoutePolyline({segment, index}: RoutePolylineProps) {

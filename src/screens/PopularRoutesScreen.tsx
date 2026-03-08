@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {DrawerScreenProps} from '@react-navigation/drawer';
 import type {DrawerParamList} from '../types/navigation';
 import popularRoutes, {type PopularRoute} from '../data/popularRoutes';
@@ -97,9 +98,7 @@ export default function PopularRoutesScreen({navigation}: Props) {
           onPress={() => navigation.openDrawer()}
           style={styles.headerBtn}
           hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-          <Text style={[styles.headerBtnText, isDark && styles.textLight]}>
-            ☰
-          </Text>
+          <Ionicons name="menu" size={24} color={isDark ? '#F9FAFB' : '#1F2937'} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={[styles.headerTitle, isDark && styles.textLight]}>

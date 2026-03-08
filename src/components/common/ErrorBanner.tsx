@@ -1,6 +1,7 @@
 import React from 'react';
 import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 
 interface ErrorBannerProps {
   message: string;
@@ -28,7 +29,7 @@ export default function ErrorBanner({
             </TouchableOpacity>
           )}
           <TouchableOpacity style={styles.dismissButton} onPress={onDismiss}>
-            <Text style={styles.dismissText}>✕</Text>
+            <Ionicons name="close" size={20} color="#991B1B" />
           </TouchableOpacity>
         </View>
       </View>
@@ -78,10 +79,5 @@ const styles = StyleSheet.create({
   },
   dismissButton: {
     padding: 4,
-  },
-  dismissText: {
-    color: '#991B1B',
-    fontSize: 16,
-    fontWeight: '600',
   },
 });

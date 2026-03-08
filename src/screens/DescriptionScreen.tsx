@@ -11,6 +11,7 @@ import {
   type ViewToken,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {RootStackParamList} from '../types/navigation';
@@ -34,39 +35,39 @@ interface OnboardingPage {
 const PAGES: OnboardingPage[] = [
   {
     id: 'value',
-    icon: '🧠',
+    icon: 'bulb',
     title: 'Your Personal AI\nTravel Consultant',
     subtitle:
       'Plan smarter, explore deeper. Let artificial intelligence craft the perfect itinerary for your trip.',
     features: [
-      {icon: '🗺️', text: 'AI-optimized routes for every destination'},
-      {icon: '💬', text: 'Chat with AI for instant recommendations'},
-      {icon: '⭐', text: 'Discover hidden gems only locals know'},
+      {icon: 'map', text: 'AI-optimized routes for every destination'},
+      {icon: 'chatbubble-ellipses', text: 'Chat with AI for instant recommendations'},
+      {icon: 'star', text: 'Discover hidden gems only locals know'},
     ],
   },
   {
     id: 'how',
-    icon: '📍',
+    icon: 'location',
     title: 'How It Works',
     subtitle:
       'Three simple steps from searching to exploring — we handle the hard part.',
     features: [
-      {icon: '🔍', text: 'Search & pick your favorite spots on the map'},
-      {icon: '🤖', text: 'AI orders them into the perfect walking route'},
-      {icon: '🚶', text: 'Follow along with real-time guidance'},
+      {icon: 'search', text: 'Search & pick your favorite spots on the map'},
+      {icon: 'construct', text: 'AI orders them into the perfect walking route'},
+      {icon: 'walk', text: 'Follow along with real-time guidance'},
     ],
   },
   {
     id: 'freemium',
-    icon: '🎁',
+    icon: 'gift',
     badge: 'FREE FOREVER',
     title: 'Free to Use.\nUpgrade When Ready.',
     subtitle:
       'Everything you need to travel smarter is free. Want even more? Go Pro.',
     features: [
-      {icon: '✅', text: 'Unlimited searches, routes & AI chat — free'},
-      {icon: '👑', text: 'Pro: Unlimited saved drafts & offline maps'},
-      {icon: '🚀', text: 'Pro: Advanced AI consulting & priority support'},
+      {icon: 'checkmark-circle', text: 'Unlimited searches, routes & AI chat — free'},
+      {icon: 'diamond', text: 'Pro: Unlimited saved drafts & offline maps'},
+      {icon: 'rocket', text: 'Pro: Advanced AI consulting & priority support'},
     ],
   },
 ];
@@ -109,7 +110,7 @@ export default function DescriptionScreen({navigation}: Props) {
         <View style={styles.pageContent}>
           {/* Icon area */}
           <View style={[styles.iconContainer, isDark && styles.iconContainerDark]}>
-            <Text style={styles.pageIcon}>{item.icon}</Text>
+            <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={56} color={isDark ? '#93C5FD' : '#3B82F6'} />
           </View>
 
           {item.badge && (
@@ -133,7 +134,7 @@ export default function DescriptionScreen({navigation}: Props) {
               <View
                 key={i}
                 style={[styles.featureRow, isDark && styles.featureRowDark]}>
-                <Text style={styles.featureIcon}>{f.icon}</Text>
+                <Ionicons name={f.icon as keyof typeof Ionicons.glyphMap} size={22} color={isDark ? '#93C5FD' : '#3B82F6'} style={styles.featureIcon} />
                 <Text style={[styles.featureText, isDark && styles.textLight]}>
                   {f.text}
                 </Text>
@@ -240,7 +241,6 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   iconContainerDark: {backgroundColor: '#1E3A5F'},
-  pageIcon: {fontSize: 56},
 
   badgeRow: {marginBottom: 16},
   badge: {
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   featureRowDark: {backgroundColor: '#1F2937'},
-  featureIcon: {fontSize: 22, marginRight: 14, width: 30, textAlign: 'center'},
+  featureIcon: {marginRight: 14},
   featureText: {
     flex: 1,
     fontSize: 15,

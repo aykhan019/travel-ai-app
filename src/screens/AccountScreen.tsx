@@ -18,6 +18,7 @@ import {
 } from '@react-navigation/native';
 import type {DrawerScreenProps} from '@react-navigation/drawer';
 import type {DrawerParamList} from '../types/navigation';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import useAuthStore from '../store/useAuthStore';
 
 type Props = DrawerScreenProps<DrawerParamList, 'Account'>;
@@ -88,9 +89,7 @@ export default function AccountScreen({navigation}: Props) {
         keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.openDrawer()}>
-            <Text style={[styles.headerBtnText, isDark && styles.textLight]}>
-              ☰
-            </Text>
+            <Ionicons name="menu" size={24} color={isDark ? '#F9FAFB' : '#1F2937'} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, isDark && styles.textLight]}>
             My Profile

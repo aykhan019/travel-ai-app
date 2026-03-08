@@ -7,7 +7,16 @@ export type StopCategory =
 
 export type CrowdLevel = 'low' | 'medium' | 'high';
 
-export type TravelMode = 'walk' | 'transit';
+export type TravelMode = 'walk' | 'cycle' | 'drive' | 'transit';
+
+export interface RouteOption {
+  durationMinutes: number;
+  distanceMeters: number;
+  geometry: {
+    type: 'LineString';
+    coordinates: [number, number][];
+  };
+}
 
 export interface ItineraryStop {
   id: string;
@@ -31,6 +40,7 @@ export interface RouteSegment {
     type: 'LineString';
     coordinates: [number, number][];
   };
+  alternatives?: Partial<Record<TravelMode, RouteOption>>;
 }
 
 export interface ItineraryContract {
@@ -40,4 +50,6 @@ export interface ItineraryContract {
   totalDuration: number; // minutes
   stops: ItineraryStop[];
   routes: RouteSegment[];
+  userLocation?: [number, number];
+  initialRoute?: RouteSegment;
 }
