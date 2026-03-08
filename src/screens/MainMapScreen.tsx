@@ -97,7 +97,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
   const [generating, setGenerating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
+  const [, setWarnings] = useState<string[]>([]);
   const [cachedBanner, setCachedBanner] = useState<string | null>(null);
   const [loadingModes, setLoadingModes] = useState<Record<number, TravelMode | null>>({});
 

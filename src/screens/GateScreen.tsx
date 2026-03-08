@@ -2,6 +2,7 @@ import React, {useEffect} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {RootStackParamList} from '../types/navigation';
 import useAuthStore from '../store/useAuthStore';
 
@@ -11,21 +12,32 @@ type Nav = NativeStackNavigationProp<RootStackParamList, 'Gate'>;
 
 export default function GateScreen() {
   const navigation = useNavigation<Nav>();
+  const hydrateSession = useAuthStore(s => s.hydrateSession);
+  const isHydrated = useAuthStore(s => s.isHydrated);
   const isLoggedIn = useAuthStore(s => s.isLoggedIn);
 
   useEffect(() => {
-    let cancelled = false;
+    (async () => {
+      await hydrateSession();
+    })();
+  }, [hydrateSession]);
 
-    if (isLoggedIn) {
-      navigation.reset({index: 0, routes: [{name: 'Main'}]});
-    } else {
-      navigation.reset({index: 0, routes: [{name: 'Description'}]});
+  useEffect(() => {
+    if (!isHydrated) {
+      return;
     }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [isLoggedIn, navigation]);
+    (async () => {
+      if (isLoggedIn) {
+        navigation.reset({index: 0, routes: [{name: 'Main'}]});
+        return;
+      }
+
+      // Logged-out users should always see onboarding first.
+      await AsyncStorage.removeItem(ONBOARDING_KEY);
+      navigation.reset({index: 0, routes: [{name: 'Description'}]});
+    })();
+  }, [isHydrated, isLoggedIn, navigation]);
 
   return (
     <View style={styles.root}>

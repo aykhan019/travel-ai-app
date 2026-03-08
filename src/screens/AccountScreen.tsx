@@ -38,7 +38,7 @@ export default function AccountScreen({navigation}: Props) {
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
   const rootNav = useNavigation();
-  const {profile, updateProfile, logout} = useAuthStore();
+  const {profile, updateProfile, logout, isLoading} = useAuthStore();
 
   const [name, setName] = useState(profile.name);
   const [homeCity, setHomeCity] = useState(profile.homeCity);
@@ -52,13 +52,20 @@ export default function AccountScreen({navigation}: Props) {
     );
   }
 
-  function handleSave() {
-    updateProfile({
-      name: name.trim(),
-      homeCity: homeCity.trim(),
-      preferences: selectedPrefs,
-    });
-    navigation.navigate('MainMap');
+  async function handleSave() {
+    try {
+      await updateProfile({
+        name: name.trim(),
+        homeCity: homeCity.trim(),
+        preferences: selectedPrefs,
+      });
+      navigation.navigate('MainMap');
+    } catch (err) {
+      Alert.alert(
+        'Update failed',
+        err instanceof Error ? err.message : 'Could not update profile',
+      );
+    }
   }
 
   function handleLogout() {
@@ -68,10 +75,12 @@ export default function AccountScreen({navigation}: Props) {
         text: 'Log Out',
         style: 'destructive',
         onPress: () => {
-          logout();
-          rootNav.dispatch(
-            CommonActions.reset({index: 0, routes: [{name: 'Login'}]}),
-          );
+          (async () => {
+            await logout();
+            rootNav.dispatch(
+              CommonActions.reset({index: 0, routes: [{name: 'Login'}]}),
+            );
+          })();
         },
       },
     ]);
@@ -120,6 +129,7 @@ export default function AccountScreen({navigation}: Props) {
               placeholder="Your name"
               placeholderTextColor="#9CA3AF"
               autoCapitalize="words"
+              editable={!isLoading}
             />
           </View>
 
@@ -133,6 +143,7 @@ export default function AccountScreen({navigation}: Props) {
               onChangeText={setHomeCity}
               placeholder="e.g., New York"
               placeholderTextColor="#9CA3AF"
+              editable={!isLoading}
             />
           </View>
 
@@ -151,6 +162,7 @@ export default function AccountScreen({navigation}: Props) {
                       isSelected && styles.prefChipSelected,
                     ]}
                     onPress={() => togglePreference(pref)}
+                    disabled={isLoading}
                     activeOpacity={0.7}>
                     <Text
                       style={[
@@ -169,13 +181,17 @@ export default function AccountScreen({navigation}: Props) {
         <TouchableOpacity
           style={styles.saveButton}
           onPress={handleSave}
+          disabled={isLoading}
           activeOpacity={0.8}>
-          <Text style={styles.saveText}>Save Changes</Text>
+          <Text style={styles.saveText}>
+            {isLoading ? 'Saving...' : 'Save Changes'}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.logoutButton}
           onPress={handleLogout}
+          disabled={isLoading}
           activeOpacity={0.8}>
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
