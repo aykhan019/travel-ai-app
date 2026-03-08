@@ -2411,7 +2411,7 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   AsyncStorage: b7e9d8feded2a33e90a600565c35fcf9fcc37543
   FBLazyVector: e97c19a5a442429d1988f182a1940fb08df514da
-  hermes-engine: 72b4d838a0092bac29d7781b4802f4ccf4468c64
+  hermes-engine: ce2aa1e9e2ec146d2c9de215f2b84a5a0c34aecb
   MapboxCommon: 10cbf74edb23c9abcfe2424899d804f288a47334
   MapboxCoreMaps: f19680d20681797067268284b2292349de861730
   MapboxMaps: 04c7bf46d66265ad0f4b98484a251777a926c423
@@ -2423,7 +2423,7 @@ SPEC CHECKSUMS:
   React: 1ba7d364ade7d883a1ec055bfc3606f35fdee17b
   React-callinvoker: bc2a26f8d84fb01f003fc6de6c9337b64715f95b
   React-Core: 7840d3a80b43a95c5e80ef75146bd70925ebab0f
-  React-Core-prebuilt: d3b2eb28b574281da9ef6534d886866ebdaec0ae
+  React-Core-prebuilt: 43635237c3648710cd32398d5e2d3ff0433ae637
   React-CoreModules: 2eb010400b63b89e53a324ffb3c112e4c7c3ce42
   React-cxxreact: a558e92199d26f145afa9e62c4233cf8e7950efe
   React-debug: 755200a6e7f5e6e0a40ff8d215493d43cce285fc
@@ -2486,7 +2486,7 @@ SPEC CHECKSUMS:
   ReactAppDependencyProvider: e96e93b493d8d86eeaee3e590ba0be53f6abe46f
   ReactCodegen: 797de5178718324c6eba3327b07f9a423fbd5787
   ReactCommon: 07572bf9e687c8a52fbe4a3641e9e3a1a477c78e
-  ReactNativeDependencies: aca5ea948f746580cb49548dabaef8a03d1a653a
+  ReactNativeDependencies: 71c6f62fafe76b4b375ec275e452f8032cc15a88
   RNGestureHandler: 07de6f059e0ee5744ae9a56feb07ee345338cc31
   rnmapbox-maps: 6135ab50fda2676f742555f210d1e1657a5b6378
   RNReanimated: 66fa99647173f254f731e6aa59a0a2cc8c838ac1
