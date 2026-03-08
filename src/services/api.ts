@@ -48,7 +48,7 @@ interface GenerateResponse {
 
 export async function generateItinerary(
   places: SelectedPlace[],
-  city = 'Paris',
+  city = 'My Itinerary',
   startTime = '9:00 AM',
 ): Promise<GenerateResponse> {
   return apiFetch<GenerateResponse>('/api/itinerary/generate', {

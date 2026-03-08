@@ -3,12 +3,13 @@ import {StyleSheet, Platform, useColorScheme, View} from 'react-native';
 import Mapbox from '@rnmapbox/maps';
 import type {SelectedPlace} from '../../types/places';
 import type {MapboxLocation} from '../../hooks/useLocation';
-import type {ItineraryContract} from '../../types/itinerary';
+import type {ItineraryContract, RouteSegment} from '../../types/itinerary';
 import PlaceMarker from './PlaceMarker';
 import StopMarker from './StopMarker';
 import RoutePolyline from './RoutePolyline';
 
-const PARIS_CENTER: [number, number] = [2.3522, 48.8566];
+// Dev/simulator fallback: Sultanahmet, Fatih, Istanbul
+const DEFAULT_CENTER: [number, number] = [28.9768, 41.0054];
 const DEFAULT_ZOOM = 12;
 
 export interface MapContainerRef {
@@ -25,13 +26,14 @@ interface MapContainerProps {
   itinerary?: ItineraryContract | null;
   activeStopIndex?: number;
   userLocation?: [number, number];
+  previewRoute?: RouteSegment | null;
   onMarkerPress?: (index: number) => void;
   onLocationUpdate?: (location: MapboxLocation) => void;
 }
 
 const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
   (
-    {selectedPlaces = [], itinerary = null, activeStopIndex = 0, userLocation, onMarkerPress, onLocationUpdate},
+    {selectedPlaces = [], itinerary = null, activeStopIndex = 0, userLocation, previewRoute, onMarkerPress, onLocationUpdate},
     ref,
   ) => {
     const cameraRef = useRef<Mapbox.Camera>(null);
@@ -70,7 +72,7 @@ const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
         <Mapbox.Camera
           ref={cameraRef}
           defaultSettings={{
-            centerCoordinate: PARIS_CENTER,
+            centerCoordinate: DEFAULT_CENTER,
             zoomLevel: DEFAULT_ZOOM,
           }}
           animationDuration={0}
@@ -88,6 +90,15 @@ const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
           selectedPlaces.map((place, index) => (
             <PlaceMarker key={place.id} place={place} index={index} />
           ))}
+
+        {/* Preview route: current location → first selected place (selection mode) */}
+        {!itinerary && previewRoute && (
+          <RoutePolyline
+            key="route-preview"
+            segment={previewRoute}
+            index="preview"
+          />
+        )}
 
         {/* Initial route: user location → first stop */}
         {itinerary?.initialRoute && (

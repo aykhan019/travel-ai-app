@@ -97,7 +97,7 @@ export default function CustomDrawerContent(props: DrawerContentComponentProps) 
       {/* Footer */}
       <View style={styles.footer}>
         <View style={[styles.divider, isDark && styles.dividerDark]} />
-        <Text style={styles.footerText}>TravelAI · Paris Beta</Text>
+        <Text style={styles.footerText}>TravelAI · Beta</Text>
       </View>
     </View>
   );

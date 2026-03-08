@@ -58,6 +58,7 @@ export interface GenerateResult {
 export async function generateLocalItinerary(
   places: SelectedPlace[],
   userCoordinates?: [number, number],
+  city = 'My Itinerary',
 ): Promise<GenerateResult> {
   if (places.length < 1) {
     throw new Error('At least 1 place is required');
@@ -194,7 +195,7 @@ export async function generateLocalItinerary(
 
   const itinerary: ItineraryContract = {
     id: `local-${Date.now()}`,
-    city: 'Paris',
+    city,
     generatedAt: new Date().toISOString(),
     totalDuration,
     stops,

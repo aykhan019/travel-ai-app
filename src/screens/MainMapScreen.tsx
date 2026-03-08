@@ -102,7 +102,13 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
   const [loadingModes, setLoadingModes] = useState<Record<number, TravelMode | null>>({});
 
   // Location + geofencing
-  const {location, onLocationUpdate} = useLocation();
+  const {location, hasRealGPS, onLocationUpdate, requestPermission} = useLocation();
+  const hasCenteredOnUser = useRef(false);
+  const [previewRoute, setPreviewRoute] = useState<RouteSegment | null>(null);
+  const searchProximityRef = useRef<[number, number] | undefined>(undefined);
+  if (hasRealGPS) {
+    searchProximityRef.current = [location.longitude, location.latitude];
+  }
   const geofence = useGeofence({
     stops: itinerary?.stops ?? [],
     location,
@@ -116,16 +122,17 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
 
   const snapPoints = useMemo(() => ['15%', '45%', '85%'], []);
 
-  // ─── Mapbox init ───
+  // ─── Mapbox init + location permissions ───
   useEffect(() => {
     const token = Config.MAPBOX_PUBLIC_TOKEN;
     if (token && token !== 'pk.your_token_here') {
       try {
         Mapbox.setAccessToken(token);
         setMapReady(true);
+        requestPermission();
       } catch {}
     }
-  }, []);
+  }, [requestPermission]);
 
   // ─── Try loading cached itinerary on mount ───
   useEffect(() => {
@@ -145,6 +152,52 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     })();
   }, []);
 
+  // ─── Center on user's real location on first GPS fix ───
+  useEffect(() => {
+    if (hasRealGPS && !hasCenteredOnUser.current && mode === 'selection') {
+      hasCenteredOnUser.current = true;
+      mapRef.current?.flyTo([location.longitude, location.latitude], 14);
+    }
+  }, [hasRealGPS, location.longitude, location.latitude, mode]);
+
+  // ─── Preview route: current location → first selected place ───
+  const firstPlaceId = selectedPlaces[0]?.id ?? null;
+
+  useEffect(() => {
+    if (mode !== 'selection' || !firstPlaceId || !hasRealGPS) {
+      setPreviewRoute(null);
+      return;
+    }
+
+    const firstPlace = selectedPlaces[0];
+    const userCoords: [number, number] = [location.longitude, location.latitude];
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const route = await fetchDirections(userCoords, firstPlace.coordinates, 'walk');
+        if (!cancelled) {
+          setPreviewRoute({
+            fromStopId: 'user-location',
+            toStopId: firstPlace.id,
+            mode: 'walk',
+            ...route,
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setPreviewRoute(null);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Re-fetch only when the first place changes, not on every GPS tick
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstPlaceId, mode, hasRealGPS]);
+
   // ─── Fly to active stop ───
   useEffect(() => {
     if (!itinerary || mode !== 'itinerary') {
@@ -161,14 +214,28 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     if (!itinerary || mode !== 'itinerary') {
       return;
     }
-    const lngs = itinerary.stops.map(s => s.coordinates[0]);
-    const lats = itinerary.stops.map(s => s.coordinates[1]);
+    const stops = itinerary.stops;
+    const lngs = stops.map(s => s.coordinates[0]);
+    const lats = stops.map(s => s.coordinates[1]);
     setTimeout(() => {
-      mapRef.current?.fitBounds(
-        [Math.max(...lngs), Math.max(...lats)],
-        [Math.min(...lngs), Math.min(...lats)],
-        [80, 80, 320, 80],
-      );
+      if (stops.length === 1) {
+        mapRef.current?.flyTo(stops[0].coordinates, 14);
+        return;
+      }
+      let ne: [number, number] = [Math.max(...lngs), Math.max(...lats)];
+      let sw: [number, number] = [Math.min(...lngs), Math.min(...lats)];
+      const minSpan = 0.008;
+      if (ne[0] - sw[0] < minSpan) {
+        const c = (ne[0] + sw[0]) / 2;
+        ne = [c + minSpan / 2, ne[1]];
+        sw = [c - minSpan / 2, sw[1]];
+      }
+      if (ne[1] - sw[1] < minSpan) {
+        const c = (ne[1] + sw[1]) / 2;
+        ne = [ne[0], c + minSpan / 2];
+        sw = [sw[0], c - minSpan / 2];
+      }
+      mapRef.current?.fitBounds(ne, sw, [80, 80, 320, 80]);
     }, 300);
   }, [itinerary, mode]);
 
@@ -182,7 +249,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     }
     setSearching(true);
     try {
-      const suggestions = await suggestPlaces(text);
+      const suggestions = await suggestPlaces(text, searchProximityRef.current);
       setResults(suggestions);
       setDropdownVisible(suggestions.length > 0);
     } catch {
@@ -291,7 +358,9 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     setError(null);
     setWarnings([]);
     try {
-      const userCoords: [number, number] = [location.longitude, location.latitude];
+      const userCoords: [number, number] | undefined = hasRealGPS
+        ? [location.longitude, location.latitude]
+        : undefined;
       const response = await generateLocalItinerary(selectedPlaces, userCoords);
       setItinerary(response.itinerary);
       setWarnings(response.warnings);
@@ -303,7 +372,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     } finally {
       setGenerating(false);
     }
-  }, [selectedPlaces, location]);
+  }, [selectedPlaces, location, hasRealGPS]);
 
   // ─── Pull-to-refresh ───
   const handleRefresh = useCallback(async () => {
@@ -312,7 +381,9 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     }
     setRefreshing(true);
     try {
-      const userCoords: [number, number] = [location.longitude, location.latitude];
+      const userCoords: [number, number] | undefined = hasRealGPS
+        ? [location.longitude, location.latitude]
+        : undefined;
       const response = await generateLocalItinerary(selectedPlaces, userCoords);
       setItinerary(response.itinerary);
       setWarnings(response.warnings);
@@ -323,7 +394,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
     } finally {
       setRefreshing(false);
     }
-  }, [selectedPlaces, location]);
+  }, [selectedPlaces, location, hasRealGPS]);
 
   // ─── Switch transport mode on a segment ───
   const switchSegmentMode = useCallback(
@@ -611,7 +682,8 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
           selectedPlaces={mode === 'selection' ? selectedPlaces : []}
           itinerary={mode === 'itinerary' ? itinerary : null}
           activeStopIndex={activeStopIndex}
-          userLocation={[location.longitude, location.latitude]}
+          userLocation={hasRealGPS ? [location.longitude, location.latitude] : undefined}
+          previewRoute={mode === 'selection' ? previewRoute : null}
           onMarkerPress={handleMarkerPress}
           onLocationUpdate={onLocationUpdate}
         />
@@ -640,7 +712,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
                     styles.searchInput,
                     isDark && styles.searchInputDark,
                   ]}
-                  placeholder="Search places in Paris..."
+                  placeholder="Search places nearby..."
                   placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
                   value={query}
                   onChangeText={onChangeText}
@@ -782,6 +854,20 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
               </View>
             </View>
           )}
+
+        {/* ─── Center on my location (Uber-style) ─── */}
+        <TouchableOpacity
+          style={[styles.locationFab, {bottom: insets.bottom + 88}, isDark && styles.locationFabDark]}
+          onPress={() => {
+            const coords: [number, number] = [location.longitude, location.latitude];
+            if (Number.isFinite(coords[0]) && Number.isFinite(coords[1])) {
+              mapRef.current?.flyTo(coords, 15);
+            }
+          }}
+          activeOpacity={0.85}
+          accessibilityLabel="Center map on my location">
+          <Ionicons name="locate" size={22} color={isDark ? '#F9FAFB' : '#1F2937'} />
+        </TouchableOpacity>
 
         {/* ─── AI Chat Trigger Button ─── */}
         {!chatVisible && (
@@ -1100,6 +1186,25 @@ const styles = StyleSheet.create({
   proximityRow: {flexDirection: 'row', alignItems: 'center'},
   proximityIcon: {marginRight: 6},
   proximityText: {color: '#FFFFFF', fontSize: 13, fontWeight: '600'},
+
+  // Center on my location (Uber-style FAB)
+  locationFab: {
+    position: 'absolute',
+    right: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 24,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  locationFabDark: {backgroundColor: '#1F2937'},
 
   // AI Chat trigger
   chatTriggerContainer: {

@@ -13,12 +13,11 @@ export interface RetrievedPlace {
   coordinates: [number, number]; // [lng, lat]
 }
 
-const PARIS_PROXIMITY = '2.3522,48.8566';
-const PARIS_BBOX = '2.05,48.70,2.65,49.05';
 const SESSION_TOKEN = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 export async function suggestPlaces(
   query: string,
+  userLocation?: [number, number],
 ): Promise<SearchSuggestion[]> {
   const token = Config.MAPBOX_PUBLIC_TOKEN;
   if (!token || !query.trim()) {
@@ -26,16 +25,18 @@ export async function suggestPlaces(
   }
 
   const encoded = encodeURIComponent(query.trim());
-  const url =
+  let url =
     `https://api.mapbox.com/search/searchbox/v1/suggest` +
     `?q=${encoded}` +
     `&access_token=${token}` +
     `&session_token=${SESSION_TOKEN}` +
-    `&proximity=${PARIS_PROXIMITY}` +
-    `&bbox=${PARIS_BBOX}` +
     `&limit=6` +
     `&language=en` +
     `&types=poi,address`;
+
+  if (userLocation) {
+    url += `&proximity=${userLocation[0]},${userLocation[1]}`;
+  }
 
   const response = await fetch(url);
   if (!response.ok) {

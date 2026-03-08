@@ -19,22 +19,22 @@ import type {SelectedPlace} from '../../types/places';
 const AI_NAME = 'Milo';
 
 const PLACES_DB: Record<string, SelectedPlace> = {
-  eiffel: {id: 'milo-eiffel', name: 'Eiffel Tower', address: 'Champ de Mars, 5 Ave Anatole France', coordinates: [2.2945, 48.8584]},
-  louvre: {id: 'milo-louvre', name: 'Louvre Museum', address: 'Rue de Rivoli, 75001', coordinates: [2.3376, 48.8606]},
-  notredame: {id: 'milo-notredame', name: 'Notre-Dame Cathedral', address: '6 Parvis Notre-Dame, Île de la Cité', coordinates: [2.3500, 48.8530]},
-  arc: {id: 'milo-arc', name: 'Arc de Triomphe', address: 'Place Charles de Gaulle', coordinates: [2.2950, 48.8738]},
-  sacre: {id: 'milo-sacre', name: 'Sacré-Cœur Basilica', address: '35 Rue du Chevalier de la Barre, Montmartre', coordinates: [2.3431, 48.8867]},
-  fallafel: {id: 'milo-fallafel', name: "L'As du Fallafel", address: '34 Rue des Rosiers, Le Marais', coordinates: [2.3574, 48.8570]},
-  breizh: {id: 'milo-breizh', name: 'Breizh Café', address: '109 Rue Vieille du Temple, Le Marais', coordinates: [2.3611, 48.8608]},
-  angelina: {id: 'milo-angelina', name: 'Angelina Paris', address: '226 Rue de Rivoli', coordinates: [2.3270, 48.8635]},
-  painidees: {id: 'milo-painidees', name: 'Du Pain et des Idées', address: '34 Rue Yves Toudic, 10th', coordinates: [2.3618, 48.8700]},
-  shakespeare: {id: 'milo-shakespeare', name: 'Shakespeare & Company', address: '37 Rue de la Bûcherie, 5th', coordinates: [2.3471, 48.8526]},
-  canal: {id: 'milo-canal', name: 'Canal Saint-Martin', address: 'Quai de Valmy, 10th', coordinates: [2.3654, 48.8714]},
-  orangerie: {id: 'milo-orangerie', name: "Musée de l'Orangerie", address: 'Jardin des Tuileries, 1st', coordinates: [2.3228, 48.8639]},
-  chapelle: {id: 'milo-chapelle', name: 'Sainte-Chapelle', address: '10 Bd du Palais, Île de la Cité', coordinates: [2.3450, 48.8554]},
-  orsay: {id: 'milo-orsay', name: "Musée d'Orsay", address: "1 Rue de la Légion d'Honneur, 7th", coordinates: [2.3265, 48.8600]},
-  syndicat: {id: 'milo-syndicat', name: 'Le Syndicat', address: '51 Rue du Faubourg Saint-Denis, 10th', coordinates: [2.3530, 48.8710]},
-  moulinrouge: {id: 'milo-moulinrouge', name: 'Moulin Rouge', address: '82 Bd de Clichy, Montmartre', coordinates: [2.3323, 48.8841]},
+  hagiasophia: {id: 'milo-hagiasophia', name: 'Hagia Sophia', address: 'Sultan Ahmet, Ayasofya Meydanı, Fatih', coordinates: [28.9800, 41.0086]},
+  bluemosque: {id: 'milo-bluemosque', name: 'Blue Mosque', address: 'Sultan Ahmet, At Meydanı, Fatih', coordinates: [28.9768, 41.0054]},
+  topkapi: {id: 'milo-topkapi', name: 'Topkapı Palace', address: 'Cankurtaran, Fatih', coordinates: [28.9834, 41.0115]},
+  grandbazaar: {id: 'milo-grandbazaar', name: 'Grand Bazaar', address: 'Beyazıt, Kalpakçılar Cd., Fatih', coordinates: [28.9681, 41.0107]},
+  cistern: {id: 'milo-cistern', name: 'Basilica Cistern', address: 'Alemdar, Yerebatan Cd., Fatih', coordinates: [28.9784, 41.0084]},
+  suleymaniye: {id: 'milo-suleymaniye', name: 'Süleymaniye Mosque', address: 'Süleymaniye, Prof. Sıddık Sami Onar Cd., Fatih', coordinates: [28.9638, 41.0163]},
+  spicebazaar: {id: 'milo-spicebazaar', name: 'Spice Bazaar', address: 'Rüstem Paşa, Erzak Ambarı Sok., Fatih', coordinates: [28.9704, 41.0166]},
+  hippodrome: {id: 'milo-hippodrome', name: 'Hippodrome of Constantinople', address: 'Sultan Ahmet, At Meydanı, Fatih', coordinates: [28.9757, 41.0062]},
+  sultanahmet: {id: 'milo-kofte', name: 'Tarihi Sultanahmet Köftecisi', address: 'Alemdar, Divanyolu Cd., Fatih', coordinates: [28.9767, 41.0062]},
+  hafizmustafa: {id: 'milo-hafizmustafa', name: 'Hafız Mustafa 1864', address: 'Hobyar, Hamidiye Cd., Fatih', coordinates: [28.9750, 41.0090]},
+  sefa: {id: 'milo-sefa', name: 'Sefa Restaurant', address: 'Nuruosmaniye Cd., Fatih', coordinates: [28.9710, 41.0102]},
+  gulhane: {id: 'milo-gulhane', name: 'Gülhane Park', address: 'Cankurtaran, Kennedy Cd., Fatih', coordinates: [28.9818, 41.0130]},
+  chora: {id: 'milo-chora', name: 'Chora Church (Kariye Mosque)', address: 'Dervişali, Kariye Cami Sk., Fatih', coordinates: [28.9393, 41.0314]},
+  fener: {id: 'milo-fener', name: 'Fener & Balat Quarters', address: 'Fener, Vodina Cd., Fatih', coordinates: [28.9510, 41.0290]},
+  galatabridge: {id: 'milo-galatabridge', name: 'Galata Bridge', address: 'Eminönü, Fatih', coordinates: [28.9735, 41.0200]},
+  arasta: {id: 'milo-arasta', name: 'Arasta Bazaar', address: 'Sultan Ahmet, Arasta Çarşısı, Fatih', coordinates: [28.9780, 41.0046]},
 };
 
 function pick(...keys: string[]): SelectedPlace[] {
@@ -53,8 +53,8 @@ function getResponse(input: string, selectedCount: number): AIResponse {
 
   if (/walk|route|stroll|wander/.test(q)) {
     return {
-      text: "Love a good walk! Here's a dreamy route through the heart of Paris — each spot flows naturally into the next:",
-      places: pick('notredame', 'shakespeare', 'orsay', 'orangerie', 'louvre'),
+      text: "Love a good walk! Here's a dreamy route through the historic heart — each spot flows naturally into the next:",
+      places: pick('hagiasophia', 'cistern', 'hippodrome', 'grandbazaar', 'suleymaniye'),
       quickReplies: ['Food nearby', 'Hidden gems', 'Evening plans'],
       offerGenerate: true,
     };
@@ -62,17 +62,17 @@ function getResponse(input: string, selectedCount: number): AIResponse {
 
   if (/hidden|gem|secret|off.?beat|local/.test(q)) {
     return {
-      text: "Ooh, you're after the real Paris! These are spots most tourists walk right past — but the locals absolutely adore them:",
-      places: pick('chapelle', 'canal', 'shakespeare', 'orangerie'),
+      text: "Ooh, you're after the real deal! These are spots most tourists walk right past — but the locals absolutely adore them:",
+      places: pick('chora', 'fener', 'arasta', 'gulhane'),
       quickReplies: ['Best landmarks', 'Food spots', 'Walking route'],
       offerGenerate: true,
     };
   }
 
-  if (/food|eat|restaurant|café|coffee|croissant|lunch|dinner|hungry|brunch/.test(q)) {
+  if (/food|eat|restaurant|café|coffee|lunch|dinner|hungry|brunch/.test(q)) {
     return {
-      text: "Now we're talking! Paris is basically one giant restaurant. Here are my absolute favorites — your taste buds will thank me:",
-      places: pick('fallafel', 'breizh', 'angelina', 'painidees'),
+      text: "Now we're talking! The food scene here is incredible. Here are my absolute favorites — your taste buds will thank me:",
+      places: pick('sultanahmet', 'hafizmustafa', 'sefa', 'spicebazaar'),
       quickReplies: ['Walking route', 'Must-see landmarks', 'Evening plans'],
       offerGenerate: true,
     };
@@ -81,7 +81,7 @@ function getResponse(input: string, selectedCount: number): AIResponse {
   if (/landmark|famous|must.?see|popular|iconic|sights?/.test(q)) {
     return {
       text: "The classics! These are iconic for a reason — every single one will take your breath away:",
-      places: pick('eiffel', 'louvre', 'notredame', 'arc', 'sacre'),
+      places: pick('hagiasophia', 'bluemosque', 'topkapi', 'grandbazaar', 'suleymaniye'),
       quickReplies: ['Hidden gems', 'Food spots', 'Evening plans'],
       offerGenerate: true,
     };
@@ -89,8 +89,8 @@ function getResponse(input: string, selectedCount: number): AIResponse {
 
   if (/night|evening|sunset|bar|drink|cocktail|jazz|club/.test(q)) {
     return {
-      text: "Paris after dark is pure magic! Start with a sunset, then let the city sweep you off your feet:",
-      places: pick('sacre', 'syndicat', 'moulinrouge'),
+      text: "This city after dark is pure magic! Start with a sunset, then let the city sweep you off your feet:",
+      places: pick('galatabridge', 'spicebazaar', 'suleymaniye'),
       quickReplies: ['Best landmarks', 'Food spots', 'Walking route'],
       offerGenerate: true,
     };
@@ -98,17 +98,17 @@ function getResponse(input: string, selectedCount: number): AIResponse {
 
   if (/museum|art|gallery|culture|exhibit/.test(q)) {
     return {
-      text: "Paris is an art lover's paradise! Here are the ones I always recommend — each one is a totally different vibe:",
-      places: pick('louvre', 'orsay', 'orangerie', 'chapelle'),
+      text: "This city is a history and culture lover's paradise! Here are the ones I always recommend — each one is a totally different vibe:",
+      places: pick('hagiasophia', 'topkapi', 'chora', 'cistern'),
       quickReplies: ['Walking route', 'Food spots', 'Hidden gems'],
       offerGenerate: true,
     };
   }
 
-  if (/montmartre|marais|latin|quarter|neighborhood|area/.test(q)) {
+  if (/neighborhood|area|quarter|district/.test(q)) {
     return {
       text: "Great question! Each neighborhood has its own personality. Here are some highlights to explore:",
-      places: pick('sacre', 'moulinrouge', 'fallafel', 'shakespeare'),
+      places: pick('fener', 'grandbazaar', 'arasta', 'gulhane'),
       quickReplies: ['Best landmarks', 'Food spots', 'Evening plans'],
       offerGenerate: true,
     };
@@ -128,23 +128,23 @@ function getResponse(input: string, selectedCount: number): AIResponse {
     };
   }
 
-  if (/hello|hi|hey|bonjour|salut/.test(q)) {
+  if (/hello|hi|hey|bonjour|salut|merhaba|selam/.test(q)) {
     return {
-      text: "Bonjour! So excited to help you explore Paris. What sounds good — landmarks, food, hidden gems, or a ready-made walking route?",
+      text: "Hey there! So excited to help you explore this city. What sounds good — landmarks, food, hidden gems, or a ready-made walking route?",
       quickReplies: ['Must-see landmarks', 'Food spots', 'Hidden gems', 'Walking route'],
     };
   }
 
   if (/thank|merci|awesome|great|perfect|love/.test(q)) {
     return {
-      text: "You're so welcome! Honestly, helping plan Paris trips is my favorite thing. Anything else you want to explore?",
+      text: "You're so welcome! Honestly, helping plan trips is my favorite thing. Anything else you want to explore?",
       quickReplies: ['More food spots', 'Evening plans', 'Hidden gems'],
     };
   }
 
   const defaults: AIResponse[] = [
     {
-      text: "Hmm, I'm not 100% sure about that one — but I know Paris like the back of my hand! Try asking about landmarks, food, nightlife, or hidden gems and I'll hook you up.",
+      text: "Hmm, I'm not 100% sure about that one — but I know great spots! Try asking about landmarks, food, nightlife, or hidden gems and I'll hook you up.",
       quickReplies: ['Must-see landmarks', 'Food spots', 'Hidden gems', 'Evening plans'],
     },
     {
@@ -152,7 +152,7 @@ function getResponse(input: string, selectedCount: number): AIResponse {
       quickReplies: ['Walking route', 'Must-see landmarks', 'Food spots', 'Hidden gems'],
     },
     {
-      text: "I've got endless Paris tips up my sleeve! What kind of experience are you after — cultural, culinary, romantic, or adventurous?",
+      text: "I've got endless tips up my sleeve! What kind of experience are you after — cultural, culinary, romantic, or adventurous?",
       quickReplies: ['Best landmarks', 'Food spots', 'Hidden gems', 'Evening plans'],
     },
   ];
@@ -172,7 +172,7 @@ interface Message {
 const WELCOME_MESSAGE: Message = {
   id: 'welcome',
   role: 'assistant',
-  text: "Hey! I'm Milo, your Paris travel buddy. I can suggest amazing places and build walking routes for you. What are you in the mood for?",
+  text: "Hey! I'm Milo, your travel buddy. I can suggest amazing places and build walking routes for you. What are you in the mood for?",
   quickReplies: ['Must-see landmarks', 'Hidden gems', 'Food spots', 'Walking route', 'Evening plans'],
 };
 
@@ -404,7 +404,7 @@ export default function AIChatOverlay({
                 <Text style={[styles.headerTitle, isDark && styles.textLight]}>
                   {AI_NAME}
                 </Text>
-                <Text style={styles.headerSub}>Your Paris travel buddy</Text>
+                <Text style={styles.headerSub}>Your travel buddy</Text>
               </View>
             </View>
             <TouchableOpacity
@@ -445,7 +445,7 @@ export default function AIChatOverlay({
             <View style={[styles.inputWrap, isDark && styles.inputWrapDark]}>
               <TextInput
                 style={[styles.input, isDark && styles.inputDark]}
-                placeholder="Ask Milo anything about Paris..."
+                placeholder="Ask Milo anything..."
                 placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
                 value={inputText}
                 onChangeText={setInputText}

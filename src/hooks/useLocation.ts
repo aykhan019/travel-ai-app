@@ -1,4 +1,5 @@
 import {useCallback, useState} from 'react';
+import {Platform, PermissionsAndroid} from 'react-native';
 
 export interface MapboxLocation {
   coords: {
@@ -20,51 +21,55 @@ export interface LocationData {
   timestamp: number;
 }
 
-// Eiffel Tower, Paris — used when GPS is unavailable (e.g. Simulator)
-const DEV_FALLBACK: LocationData = {
-  longitude: 2.2945,
-  latitude: 48.8584,
+// Dev/simulator fallback: Sultanahmet, Fatih, Istanbul
+const INITIAL_LOCATION: LocationData = {
+  longitude: 28.9768,
+  latitude: 41.0054,
   heading: 0,
   speed: 0,
   timestamp: Date.now(),
 };
 
-const PARIS_CENTER = {lat: 48.8566, lng: 2.3522};
-const MAX_DEV_RADIUS_KM = 50;
-
-function distanceFromParis(lat: number, lng: number): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat - PARIS_CENTER.lat);
-  const dLng = toRad(lng - PARIS_CENTER.lng);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(PARIS_CENTER.lat)) *
-      Math.cos(toRad(lat)) *
-      Math.sin(dLng / 2) ** 2;
-  return 6371 * 2 * Math.asin(Math.sqrt(a));
-}
-
 interface UseLocationResult {
   location: LocationData;
   hasRealGPS: boolean;
   onLocationUpdate: (loc: MapboxLocation) => void;
+  requestPermission: () => Promise<boolean>;
+}
+
+async function requestLocationPermission(): Promise<boolean> {
+  if (Platform.OS === 'android') {
+    try {
+      const granted = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+        {
+          title: 'Location Permission',
+          message:
+            'TravelAI needs your location to show where you are on the map and guide you through your itinerary.',
+          buttonPositive: 'Allow',
+          buttonNegative: 'Deny',
+        },
+      );
+      return granted === PermissionsAndroid.RESULTS.GRANTED;
+    } catch {
+      return false;
+    }
+  }
+  // iOS: the system dialog is triggered by the Mapbox UserLocation component
+  return true;
 }
 
 export default function useLocation(): UseLocationResult {
-  const [location, setLocation] = useState<LocationData>(DEV_FALLBACK);
+  const [location, setLocation] = useState<LocationData>(INITIAL_LOCATION);
   const [hasRealGPS, setHasRealGPS] = useState(false);
+
+  const requestPermission = useCallback(async (): Promise<boolean> => {
+    return requestLocationPermission();
+  }, []);
 
   const onLocationUpdate = useCallback((loc: MapboxLocation) => {
     if (!loc?.coords) {
       return;
-    }
-
-    // In dev, ignore GPS if it's far from Paris (e.g. Simulator defaults to Cupertino)
-    if (__DEV__) {
-      const km = distanceFromParis(loc.coords.latitude, loc.coords.longitude);
-      if (km > MAX_DEV_RADIUS_KM) {
-        return;
-      }
     }
 
     setHasRealGPS(true);
@@ -77,5 +82,5 @@ export default function useLocation(): UseLocationResult {
     });
   }, []);
 
-  return {location, hasRealGPS, onLocationUpdate};
+  return {location, hasRealGPS, onLocationUpdate, requestPermission};
 }

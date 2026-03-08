@@ -1,0 +1,7 @@
+# Supabase local development config
+# Run: supabase start (after supabase init)
+# Session expiry: 1 week (604800 seconds)
+project_id = "travel-ai"
+
+[auth]
+jwt_expiry = 604800

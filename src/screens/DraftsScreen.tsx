@@ -109,15 +109,15 @@ export default function DraftsScreen({navigation}: Props) {
   const {drafts, addDraft, removeDraft, renameDraft} = useDraftsStore();
   const [modalVisible, setModalVisible] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newCity, setNewCity] = useState('Paris');
+  const [newCity, setNewCity] = useState('');
 
   const handleCreate = useCallback(() => {
     if (!newName.trim()) {
       return;
     }
-    addDraft(newName.trim(), newCity.trim() || 'Paris');
+    addDraft(newName.trim(), newCity.trim() || 'My City');
     setNewName('');
-    setNewCity('Paris');
+    setNewCity('');
     setModalVisible(false);
   }, [newName, newCity, addDraft]);
 
@@ -226,7 +226,7 @@ export default function DraftsScreen({navigation}: Props) {
               </Text>
               <TextInput
                 style={[styles.modalInput, isDark && styles.modalInputDark]}
-                placeholder="Paris"
+                placeholder="e.g., Istanbul"
                 placeholderTextColor="#9CA3AF"
                 value={newCity}
                 onChangeText={setNewCity}

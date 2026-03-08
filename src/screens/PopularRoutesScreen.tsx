@@ -105,7 +105,7 @@ export default function PopularRoutesScreen({navigation}: Props) {
             Popular Routes
           </Text>
           <Text style={styles.headerSubtitle}>
-            Curated by the Paris community
+            Curated by the community
           </Text>
         </View>
         <View style={styles.headerBtn} />
