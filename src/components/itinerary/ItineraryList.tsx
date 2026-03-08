@@ -9,11 +9,15 @@ import ItineraryCard from './ItineraryCard';
 
 const TRAVEL_ICON_NAMES: Record<TravelMode, string> = {
   walk: 'walk',
+  cycle: 'bicycle',
+  drive: 'car',
   transit: 'train',
 };
 
 const TRAVEL_LABELS: Record<TravelMode, string> = {
   walk: 'walk',
+  cycle: 'cycle',
+  drive: 'drive',
   transit: 'transit',
 };
 

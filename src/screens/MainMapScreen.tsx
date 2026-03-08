@@ -1097,6 +1097,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  proximityRow: {flexDirection: 'row', alignItems: 'center'},
+  proximityIcon: {marginRight: 6},
   proximityText: {color: '#FFFFFF', fontSize: 13, fontWeight: '600'},
 
   // AI Chat trigger

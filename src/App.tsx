@@ -94,7 +94,7 @@ export default function App(): React.JSX.Element {
       <SafeAreaProvider>
         <NavigationContainer>
           <Stack.Navigator
-            initialRouteName={isLoggedIn ? 'Main' : 'Login'}
+            initialRouteName="Gate"
             screenOptions={{headerShown: false}}>
             <Stack.Screen name="Gate" component={GateScreen} />
             <Stack.Screen name="Description" component={DescriptionScreen} />

@@ -78,7 +78,7 @@ export default function AccountScreen({navigation}: Props) {
           (async () => {
             await logout();
             rootNav.dispatch(
-              CommonActions.reset({index: 0, routes: [{name: 'Login'}]}),
+              CommonActions.reset({index: 0, routes: [{name: 'Gate'}]}),
             );
           })();
         },

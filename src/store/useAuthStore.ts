@@ -16,6 +16,7 @@ interface AuthState {
   user: User | null;
   isLoggedIn: boolean;
   isLoading: boolean;
+  isHydrated: boolean;
   profile: UserProfile;
   error: string | null;
 
@@ -29,6 +30,7 @@ interface AuthState {
   signInWithProvider: (provider: 'apple' | 'google') => Promise<void>;
   logout: () => Promise<void>;
   initialize: () => () => void;
+  hydrateSession: () => Promise<void>;
   updateProfile: (updates: Partial<UserProfile>) => void;
   clearError: () => void;
 }
@@ -82,6 +84,7 @@ const useAuthStore = create<AuthState>((set, _get) => ({
   user: null,
   isLoggedIn: false,
   isLoading: true,
+  isHydrated: false,
   profile: DEFAULT_PROFILE,
   error: null,
 
@@ -170,9 +173,36 @@ const useAuthStore = create<AuthState>((set, _get) => ({
     });
   },
 
+  hydrateSession: async () => {
+    try {
+      const {data: {session}} = await withTimeout(
+        supabase.auth.getSession(),
+        5000,
+      );
+
+      if (session?.user) {
+        const profile = await fetchProfile(session.user.id);
+        set({
+          session,
+          user: session.user,
+          isLoggedIn: true,
+          isLoading: false,
+          isHydrated: true,
+          profile: {...profile, email: session.user.email ?? profile.email},
+        });
+      } else {
+        set({isLoading: false, isHydrated: true});
+      }
+    } catch {
+      set({isLoading: false, isHydrated: true});
+    }
+  },
+
   initialize: () => {
     const timeoutId = setTimeout(() => {
-      set(state => (state.isLoading ? {isLoading: false} : state));
+      set(state =>
+        state.isLoading ? {isLoading: false, isHydrated: true} : state,
+      );
     }, 5000);
 
     supabase.auth.getSession().then(async ({data: {session}}) => {
@@ -184,14 +214,15 @@ const useAuthStore = create<AuthState>((set, _get) => ({
           user: session.user,
           isLoggedIn: true,
           isLoading: false,
+          isHydrated: true,
           profile: {...profile, email: session.user.email ?? profile.email},
         });
       } else {
-        set({isLoading: false});
+        set({isLoading: false, isHydrated: true});
       }
     }).catch(() => {
       clearTimeout(timeoutId);
-      set({isLoading: false});
+      set({isLoading: false, isHydrated: true});
     });
 
     const {
