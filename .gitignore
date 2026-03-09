@@ -142,6 +142,7 @@ vite.config.ts.timestamp-*
 ios/Pods/
 ios/build/
 ios/.xcode.env.local
+ios/**/xcuserdata/
 
 # Android
 android/.gradle/

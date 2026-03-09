@@ -1,5 +1,6 @@
 import React, {useCallback, useRef, useState} from 'react';
 import {
+  ActivityIndicator,
   Animated,
   FlatList,
   Keyboard,
@@ -15,150 +16,16 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {SelectedPlace} from '../../types/places';
+import {sendGeminiMessage} from '../../services/gemini';
+import type {GeminiMessage} from '../../services/gemini';
 
 const AI_NAME = 'Milo';
 
-const PLACES_DB: Record<string, SelectedPlace> = {
-  hagiasophia: {id: 'milo-hagiasophia', name: 'Hagia Sophia', address: 'Sultan Ahmet, Ayasofya Meydanı, Fatih', coordinates: [28.9800, 41.0086]},
-  bluemosque: {id: 'milo-bluemosque', name: 'Blue Mosque', address: 'Sultan Ahmet, At Meydanı, Fatih', coordinates: [28.9768, 41.0054]},
-  topkapi: {id: 'milo-topkapi', name: 'Topkapı Palace', address: 'Cankurtaran, Fatih', coordinates: [28.9834, 41.0115]},
-  grandbazaar: {id: 'milo-grandbazaar', name: 'Grand Bazaar', address: 'Beyazıt, Kalpakçılar Cd., Fatih', coordinates: [28.9681, 41.0107]},
-  cistern: {id: 'milo-cistern', name: 'Basilica Cistern', address: 'Alemdar, Yerebatan Cd., Fatih', coordinates: [28.9784, 41.0084]},
-  suleymaniye: {id: 'milo-suleymaniye', name: 'Süleymaniye Mosque', address: 'Süleymaniye, Prof. Sıddık Sami Onar Cd., Fatih', coordinates: [28.9638, 41.0163]},
-  spicebazaar: {id: 'milo-spicebazaar', name: 'Spice Bazaar', address: 'Rüstem Paşa, Erzak Ambarı Sok., Fatih', coordinates: [28.9704, 41.0166]},
-  hippodrome: {id: 'milo-hippodrome', name: 'Hippodrome of Constantinople', address: 'Sultan Ahmet, At Meydanı, Fatih', coordinates: [28.9757, 41.0062]},
-  sultanahmet: {id: 'milo-kofte', name: 'Tarihi Sultanahmet Köftecisi', address: 'Alemdar, Divanyolu Cd., Fatih', coordinates: [28.9767, 41.0062]},
-  hafizmustafa: {id: 'milo-hafizmustafa', name: 'Hafız Mustafa 1864', address: 'Hobyar, Hamidiye Cd., Fatih', coordinates: [28.9750, 41.0090]},
-  sefa: {id: 'milo-sefa', name: 'Sefa Restaurant', address: 'Nuruosmaniye Cd., Fatih', coordinates: [28.9710, 41.0102]},
-  gulhane: {id: 'milo-gulhane', name: 'Gülhane Park', address: 'Cankurtaran, Kennedy Cd., Fatih', coordinates: [28.9818, 41.0130]},
-  chora: {id: 'milo-chora', name: 'Chora Church (Kariye Mosque)', address: 'Dervişali, Kariye Cami Sk., Fatih', coordinates: [28.9393, 41.0314]},
-  fener: {id: 'milo-fener', name: 'Fener & Balat Quarters', address: 'Fener, Vodina Cd., Fatih', coordinates: [28.9510, 41.0290]},
-  galatabridge: {id: 'milo-galatabridge', name: 'Galata Bridge', address: 'Eminönü, Fatih', coordinates: [28.9735, 41.0200]},
-  arasta: {id: 'milo-arasta', name: 'Arasta Bazaar', address: 'Sultan Ahmet, Arasta Çarşısı, Fatih', coordinates: [28.9780, 41.0046]},
-};
-
-function pick(...keys: string[]): SelectedPlace[] {
-  return keys.map(k => PLACES_DB[k]).filter(Boolean);
-}
-
-interface AIResponse {
-  text: string;
-  places?: SelectedPlace[];
-  quickReplies?: string[];
-  offerGenerate?: boolean;
-}
-
-function getResponse(input: string, selectedCount: number): AIResponse {
-  const q = input.toLowerCase();
-
-  if (/walk|route|stroll|wander/.test(q)) {
-    return {
-      text: "Love a good walk! Here's a dreamy route through the historic heart — each spot flows naturally into the next:",
-      places: pick('hagiasophia', 'cistern', 'hippodrome', 'grandbazaar', 'suleymaniye'),
-      quickReplies: ['Food nearby', 'Hidden gems', 'Evening plans'],
-      offerGenerate: true,
-    };
-  }
-
-  if (/hidden|gem|secret|off.?beat|local/.test(q)) {
-    return {
-      text: "Ooh, you're after the real deal! These are spots most tourists walk right past — but the locals absolutely adore them:",
-      places: pick('chora', 'fener', 'arasta', 'gulhane'),
-      quickReplies: ['Best landmarks', 'Food spots', 'Walking route'],
-      offerGenerate: true,
-    };
-  }
-
-  if (/food|eat|restaurant|café|coffee|lunch|dinner|hungry|brunch/.test(q)) {
-    return {
-      text: "Now we're talking! The food scene here is incredible. Here are my absolute favorites — your taste buds will thank me:",
-      places: pick('sultanahmet', 'hafizmustafa', 'sefa', 'spicebazaar'),
-      quickReplies: ['Walking route', 'Must-see landmarks', 'Evening plans'],
-      offerGenerate: true,
-    };
-  }
-
-  if (/landmark|famous|must.?see|popular|iconic|sights?/.test(q)) {
-    return {
-      text: "The classics! These are iconic for a reason — every single one will take your breath away:",
-      places: pick('hagiasophia', 'bluemosque', 'topkapi', 'grandbazaar', 'suleymaniye'),
-      quickReplies: ['Hidden gems', 'Food spots', 'Evening plans'],
-      offerGenerate: true,
-    };
-  }
-
-  if (/night|evening|sunset|bar|drink|cocktail|jazz|club/.test(q)) {
-    return {
-      text: "This city after dark is pure magic! Start with a sunset, then let the city sweep you off your feet:",
-      places: pick('galatabridge', 'spicebazaar', 'suleymaniye'),
-      quickReplies: ['Best landmarks', 'Food spots', 'Walking route'],
-      offerGenerate: true,
-    };
-  }
-
-  if (/museum|art|gallery|culture|exhibit/.test(q)) {
-    return {
-      text: "This city is a history and culture lover's paradise! Here are the ones I always recommend — each one is a totally different vibe:",
-      places: pick('hagiasophia', 'topkapi', 'chora', 'cistern'),
-      quickReplies: ['Walking route', 'Food spots', 'Hidden gems'],
-      offerGenerate: true,
-    };
-  }
-
-  if (/neighborhood|area|quarter|district/.test(q)) {
-    return {
-      text: "Great question! Each neighborhood has its own personality. Here are some highlights to explore:",
-      places: pick('fener', 'grandbazaar', 'arasta', 'gulhane'),
-      quickReplies: ['Best landmarks', 'Food spots', 'Evening plans'],
-      offerGenerate: true,
-    };
-  }
-
-  if (/generate|build|create|plan|make.*route/.test(q)) {
-    if (selectedCount >= 2) {
-      return {
-        text: `You've got ${selectedCount} great spots picked out! Let me build you the perfect walking route between them.`,
-        offerGenerate: true,
-        quickReplies: ['Add more spots', 'Hidden gems'],
-      };
-    }
-    return {
-      text: "I'd love to build you a route! You'll need at least 2 places first. Want me to suggest some?",
-      quickReplies: ['Must-see landmarks', 'Hidden gems', 'Food spots', 'Walking route'],
-    };
-  }
-
-  if (/hello|hi|hey|bonjour|salut|merhaba|selam/.test(q)) {
-    return {
-      text: "Hey there! So excited to help you explore this city. What sounds good — landmarks, food, hidden gems, or a ready-made walking route?",
-      quickReplies: ['Must-see landmarks', 'Food spots', 'Hidden gems', 'Walking route'],
-    };
-  }
-
-  if (/thank|merci|awesome|great|perfect|love/.test(q)) {
-    return {
-      text: "You're so welcome! Honestly, helping plan trips is my favorite thing. Anything else you want to explore?",
-      quickReplies: ['More food spots', 'Evening plans', 'Hidden gems'],
-    };
-  }
-
-  const defaults: AIResponse[] = [
-    {
-      text: "Hmm, I'm not 100% sure about that one — but I know great spots! Try asking about landmarks, food, nightlife, or hidden gems and I'll hook you up.",
-      quickReplies: ['Must-see landmarks', 'Food spots', 'Hidden gems', 'Evening plans'],
-    },
-    {
-      text: "Great question! I'm best at suggesting amazing places and building routes for you. Want to try one of these?",
-      quickReplies: ['Walking route', 'Must-see landmarks', 'Food spots', 'Hidden gems'],
-    },
-    {
-      text: "I've got endless tips up my sleeve! What kind of experience are you after — cultural, culinary, romantic, or adventurous?",
-      quickReplies: ['Best landmarks', 'Food spots', 'Hidden gems', 'Evening plans'],
-    },
-  ];
-
-  return defaults[Math.floor(Math.random() * defaults.length)];
-}
+const REROUTE_RESTAURANTS = [
+  {name: 'Chez Janou', coordinates: [2.3618, 48.8533] as [number, number]},
+  {name: 'Le Bouillon Chartier', coordinates: [2.3467, 48.8719] as [number, number]},
+  {name: 'Breizh Café', coordinates: [2.3574, 48.8578] as [number, number]},
+];
 
 interface Message {
   id: string;
@@ -167,12 +34,13 @@ interface Message {
   places?: SelectedPlace[];
   quickReplies?: string[];
   offerGenerate?: boolean;
+  isError?: boolean;
 }
 
 const WELCOME_MESSAGE: Message = {
   id: 'welcome',
   role: 'assistant',
-  text: "Hey! I'm Milo, your travel buddy. I can suggest amazing places and build walking routes for you. What are you in the mood for?",
+  text: "Hey! I'm Milo, your AI travel buddy powered by Gemini. Ask me about places, food, hidden gems, or anything about the city you're exploring!",
   quickReplies: ['Must-see landmarks', 'Hidden gems', 'Food spots', 'Walking route', 'Evening plans'],
 };
 
@@ -183,6 +51,8 @@ interface AIChatOverlayProps {
   onAddPlace: (place: SelectedPlace) => void;
   onRemovePlace: (id: string) => void;
   onGenerateRoute: () => void;
+  isNavigating?: boolean;
+  onRerouteRequested?: (newWaypoint: {name: string; coordinates: [number, number]}) => void;
 }
 
 export default function AIChatOverlay({
@@ -192,6 +62,8 @@ export default function AIChatOverlay({
   onAddPlace,
   onRemovePlace,
   onGenerateRoute,
+  isNavigating,
+  onRerouteRequested,
 }: AIChatOverlayProps) {
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
@@ -200,6 +72,8 @@ export default function AIChatOverlay({
   const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const [inputText, setInputText] = useState('');
   const [typing, setTyping] = useState(false);
+  // Keep Gemini conversation history (user/model roles)
+  const geminiHistory = useRef<GeminiMessage[]>([]);
 
   React.useEffect(() => {
     Animated.spring(slideAnim, {
@@ -214,36 +88,124 @@ export default function AIChatOverlay({
     setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 120);
   }, []);
 
+  // Build navigation context string for Gemini
+  const buildNavContext = useCallback(() => {
+    const parts: string[] = [];
+    if (isNavigating) {
+      parts.push('User is currently navigating with live turn-by-turn directions.');
+    }
+    if (selectedPlaces.length > 0) {
+      parts.push(
+        `Selected places: ${selectedPlaces.map(p => p.name).join(', ')}.`,
+      );
+    }
+    return parts.length > 0 ? parts.join(' ') : undefined;
+  }, [isNavigating, selectedPlaces]);
+
   const handleSend = useCallback(
-    (text: string) => {
+    async (text: string) => {
       const trimmed = text.trim();
       if (!trimmed || typing) {
         return;
       }
       Keyboard.dismiss();
 
-      const userMsg: Message = {id: `u-${Date.now()}`, role: 'user', text: trimmed};
+      const userMsg: Message = {
+        id: `u-${Date.now()}`,
+        role: 'user',
+        text: trimmed,
+      };
       setMessages(prev => [...prev, userMsg]);
       setInputText('');
       setTyping(true);
       scrollToEnd();
 
-      setTimeout(() => {
-        const resp = getResponse(trimmed, selectedPlaces.length);
+      // Add to Gemini history
+      geminiHistory.current.push({role: 'user', text: trimmed});
+
+      try {
+        const navContext = buildNavContext();
+        const response = await sendGeminiMessage(
+          geminiHistory.current,
+          navContext,
+        );
+
+        // Add model response to history
+        geminiHistory.current.push({role: 'model', text: response.text});
+
+        // Handle actions
+        if (response.action === 'reroute' && isNavigating && onRerouteRequested) {
+          // Reroute flow: show message then reroute
+          const searchMsg: Message = {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: response.text,
+          };
+          setMessages(prev => [...prev, searchMsg]);
+          scrollToEnd();
+
+          // After a brief delay, pick a new restaurant and reroute
+          setTimeout(() => {
+            const newRestaurant =
+              REROUTE_RESTAURANTS[
+                Math.floor(Math.random() * REROUTE_RESTAURANTS.length)
+              ];
+            const rerouteMsg: Message = {
+              id: `a-${Date.now()}-reroute`,
+              role: 'assistant',
+              text: `Rerouting you to ${newRestaurant.name} — it has great reviews and availability!`,
+              quickReplies: ['Thanks!', 'Another option'],
+            };
+            setMessages(prev => [...prev, rerouteMsg]);
+            setTyping(false);
+            scrollToEnd();
+            onRerouteRequested(newRestaurant);
+          }, 1500);
+          return;
+        }
+
+        // Build quick replies based on action
+        let quickReplies: string[] | undefined;
+        if (response.action === 'find_food') {
+          quickReplies = ['Best restaurants nearby', 'Cafes', 'Street food'];
+        }
+
         const aiMsg: Message = {
           id: `a-${Date.now()}`,
           role: 'assistant',
-          text: resp.text,
-          places: resp.places,
-          quickReplies: resp.quickReplies,
-          offerGenerate: resp.offerGenerate,
+          text: response.text,
+          quickReplies,
+          offerGenerate: selectedPlaces.length >= 2,
         };
         setMessages(prev => [...prev, aiMsg]);
         setTyping(false);
         scrollToEnd();
-      }, 600 + Math.random() * 500);
+      } catch (err) {
+        // On API error, show error message and allow retry
+        const errorText =
+          err instanceof Error ? err.message : 'Something went wrong';
+        const errorMsg: Message = {
+          id: `a-${Date.now()}-err`,
+          role: 'assistant',
+          text: `Sorry, I couldn't connect right now. ${errorText}`,
+          isError: true,
+          quickReplies: ['Try again'],
+        };
+        // Remove the failed user message from Gemini history
+        geminiHistory.current.pop();
+        setMessages(prev => [...prev, errorMsg]);
+        setTyping(false);
+        scrollToEnd();
+      }
     },
-    [typing, selectedPlaces.length, scrollToEnd],
+    [
+      typing,
+      selectedPlaces,
+      scrollToEnd,
+      isNavigating,
+      onRerouteRequested,
+      buildNavContext,
+    ],
   );
 
   const isPlaceAdded = useCallback(
@@ -281,13 +243,25 @@ export default function AIChatOverlay({
         {/* Avatar + bubble row */}
         {!isUser && (
           <View style={styles.aiRow}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>M</Text>
+            <View style={[styles.avatar, item.isError && styles.avatarError]}>
+              <Text style={styles.avatarText}>{item.isError ? '!' : 'M'}</Text>
             </View>
             <View style={styles.aiBubbleCol}>
               <Text style={styles.aiName}>{AI_NAME}</Text>
-              <View style={[styles.bubble, styles.bubbleAI, isDark && styles.bubbleAIDark]}>
-                <Text style={[styles.bubbleText, styles.bubbleTextAI, isDark && styles.bubbleTextAIDark]}>
+              <View
+                style={[
+                  styles.bubble,
+                  styles.bubbleAI,
+                  isDark && styles.bubbleAIDark,
+                  item.isError && styles.bubbleError,
+                ]}>
+                <Text
+                  style={[
+                    styles.bubbleText,
+                    styles.bubbleTextAI,
+                    isDark && styles.bubbleTextAIDark,
+                    item.isError && styles.bubbleTextError,
+                  ]}>
                   {item.text}
                 </Text>
               </View>
@@ -300,8 +274,16 @@ export default function AIChatOverlay({
                     return (
                       <TouchableOpacity
                         key={place.id}
-                        style={[styles.placeCard, isDark && styles.placeCardDark, added && styles.placeCardAdded]}
-                        onPress={() => added ? onRemovePlace(place.id) : onAddPlace(place)}
+                        style={[
+                          styles.placeCard,
+                          isDark && styles.placeCardDark,
+                          added && styles.placeCardAdded,
+                        ]}
+                        onPress={() =>
+                          added
+                            ? onRemovePlace(place.id)
+                            : onAddPlace(place)
+                        }
                         activeOpacity={0.7}>
                         <View style={styles.placeInfo}>
                           <Ionicons
@@ -312,7 +294,10 @@ export default function AIChatOverlay({
                           />
                           <View style={styles.placeText}>
                             <Text
-                              style={[styles.placeName, isDark && styles.placeNameDark]}
+                              style={[
+                                styles.placeName,
+                                isDark && styles.placeNameDark,
+                              ]}
                               numberOfLines={1}>
                               {place.name}
                             </Text>
@@ -321,7 +306,11 @@ export default function AIChatOverlay({
                             </Text>
                           </View>
                         </View>
-                        <View style={[styles.placeAction, added && styles.placeActionAdded]}>
+                        <View
+                          style={[
+                            styles.placeAction,
+                            added && styles.placeActionAdded,
+                          ]}>
                           <Ionicons
                             name={added ? 'close' : 'add'}
                             size={16}
@@ -336,7 +325,11 @@ export default function AIChatOverlay({
                       style={styles.addAllBtn}
                       onPress={() => handleAddAll(item.places!)}
                       activeOpacity={0.7}>
-                      <Ionicons name="add-circle-outline" size={16} color="#3B82F6" />
+                      <Ionicons
+                        name="add-circle-outline"
+                        size={16}
+                        color="#3B82F6"
+                      />
                       <Text style={styles.addAllText}>Add all to route</Text>
                     </TouchableOpacity>
                   )}
@@ -349,7 +342,12 @@ export default function AIChatOverlay({
                   style={styles.generateAction}
                   onPress={onGenerateRoute}
                   activeOpacity={0.85}>
-                  <Ionicons name="navigate" size={16} color="#FFFFFF" style={styles.generateIcon} />
+                  <Ionicons
+                    name="navigate"
+                    size={16}
+                    color="#FFFFFF"
+                    style={styles.generateIcon}
+                  />
                   <Text style={styles.generateActionText}>
                     Generate Route ({selectedPlaces.length} places)
                   </Text>
@@ -357,26 +355,34 @@ export default function AIChatOverlay({
               )}
 
               {/* Quick replies */}
-              {item.quickReplies && item.quickReplies.length > 0 && isLast && !typing && (
-                <View style={styles.quickRepliesWrap}>
-                  {item.quickReplies.map(label => (
-                    <TouchableOpacity
-                      key={label}
-                      style={[styles.quickReply, isDark && styles.quickReplyDark]}
-                      onPress={() => handleSend(label)}
-                      activeOpacity={0.7}>
-                      <Text style={styles.quickReplyText}>{label}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
+              {item.quickReplies &&
+                item.quickReplies.length > 0 &&
+                isLast &&
+                !typing && (
+                  <View style={styles.quickRepliesWrap}>
+                    {item.quickReplies.map(label => (
+                      <TouchableOpacity
+                        key={label}
+                        style={[
+                          styles.quickReply,
+                          isDark && styles.quickReplyDark,
+                        ]}
+                        onPress={() => handleSend(label)}
+                        activeOpacity={0.7}>
+                        <Text style={styles.quickReplyText}>{label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
             </View>
           </View>
         )}
 
         {isUser && (
           <View style={[styles.bubble, styles.bubbleUser]}>
-            <Text style={[styles.bubbleText, styles.bubbleTextUser]}>{item.text}</Text>
+            <Text style={[styles.bubbleText, styles.bubbleTextUser]}>
+              {item.text}
+            </Text>
           </View>
         )}
       </View>
@@ -387,7 +393,11 @@ export default function AIChatOverlay({
     <Animated.View
       style={[
         styles.overlay,
-        {paddingTop: insets.top, paddingBottom: insets.bottom, transform: [{translateY}]},
+        {
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          transform: [{translateY}],
+        },
       ]}>
       <KeyboardAvoidingView
         style={styles.flex}
@@ -401,17 +411,22 @@ export default function AIChatOverlay({
                 <Text style={styles.headerAvatarText}>M</Text>
               </View>
               <View>
-                <Text style={[styles.headerTitle, isDark && styles.textLight]}>
+                <Text
+                  style={[styles.headerTitle, isDark && styles.textLight]}>
                   {AI_NAME}
                 </Text>
-                <Text style={styles.headerSub}>Your travel buddy</Text>
+                <Text style={styles.headerSub}>Powered by Gemini</Text>
               </View>
             </View>
             <TouchableOpacity
               onPress={onClose}
               style={[styles.closeBtn, isDark && styles.closeBtnDark]}
               hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}>
-              <Ionicons name="chevron-down" size={20} color={isDark ? '#9CA3AF' : '#6B7280'} />
+              <Ionicons
+                name="chevron-down"
+                size={20}
+                color={isDark ? '#9CA3AF' : '#6B7280'}
+              />
             </TouchableOpacity>
           </View>
 
@@ -434,8 +449,12 @@ export default function AIChatOverlay({
               <View style={styles.typingAvatarSmall}>
                 <Text style={styles.typingAvatarText}>M</Text>
               </View>
-              <View style={[styles.typingBubble, isDark && styles.typingBubbleDark]}>
-                <Text style={styles.typingDots}>●  ●  ●</Text>
+              <View
+                style={[
+                  styles.typingBubble,
+                  isDark && styles.typingBubbleDark,
+                ]}>
+                <ActivityIndicator size="small" color="#3B82F6" />
               </View>
             </View>
           )}
@@ -457,7 +476,10 @@ export default function AIChatOverlay({
             </View>
             <TouchableOpacity
               onPress={() => handleSend(inputText)}
-              style={[styles.sendBtn, (!inputText.trim() || typing) && styles.sendBtnDisabled]}
+              style={[
+                styles.sendBtn,
+                (!inputText.trim() || typing) && styles.sendBtnDisabled,
+              ]}
               disabled={!inputText.trim() || typing}
               activeOpacity={0.7}>
               <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
@@ -538,9 +560,16 @@ const styles = StyleSheet.create({
     marginRight: 8,
     marginTop: 18,
   },
+  avatarError: {backgroundColor: '#EF4444'},
   avatarText: {color: '#FFFFFF', fontSize: 12, fontWeight: '800'},
   aiBubbleCol: {flex: 1, overflow: 'hidden'},
-  aiName: {fontSize: 12, fontWeight: '600', color: '#6B7280', marginBottom: 4, marginLeft: 2},
+  aiName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginBottom: 4,
+    marginLeft: 2,
+  },
 
   // Bubbles
   bubble: {
@@ -561,10 +590,12 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   bubbleAIDark: {backgroundColor: '#1F2937'},
+  bubbleError: {backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA'},
   bubbleText: {fontSize: 15, lineHeight: 22},
   bubbleTextUser: {color: '#FFFFFF'},
   bubbleTextAI: {color: '#1F2937'},
   bubbleTextAIDark: {color: '#E5E7EB'},
+  bubbleTextError: {color: '#991B1B'},
 
   // Place cards
   placesGroup: {marginTop: 10, gap: 6},
@@ -581,7 +612,12 @@ const styles = StyleSheet.create({
   },
   placeCardDark: {backgroundColor: '#1F2937', borderColor: '#374151'},
   placeCardAdded: {borderColor: '#A7F3D0'},
-  placeInfo: {flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10},
+  placeInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 10,
+  },
   placePin: {marginRight: 8},
   placeText: {flex: 1},
   placeName: {fontSize: 14, fontWeight: '600', color: '#1F2937'},
@@ -604,7 +640,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     marginTop: 2,
   },
-  addAllText: {fontSize: 13, fontWeight: '600', color: '#3B82F6', marginLeft: 6},
+  addAllText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#3B82F6',
+    marginLeft: 6,
+  },
 
   // Generate route action
   generateAction: {
@@ -668,7 +709,6 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 6,
   },
   typingBubbleDark: {backgroundColor: '#1F2937'},
-  typingDots: {fontSize: 12, color: '#3B82F6', letterSpacing: 3},
 
   // Input
   inputRow: {

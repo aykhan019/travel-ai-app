@@ -43,10 +43,24 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import ItineraryCard from '../components/itinerary/ItineraryCard';
 import ErrorBanner from '../components/common/ErrorBanner';
 import AIChatOverlay from '../components/chat/AIChatOverlay';
+import useNavStore from '../store/useNavStore';
+import type {NavTransportMode, NavPoint} from '../store/useNavStore';
 
 type MainMapScreenProps = DrawerScreenProps<DrawerParamList, 'MainMap'>;
 
 type ScreenMode = 'selection' | 'itinerary';
+
+const NAV_MODE_TO_TRAVEL: Record<NavTransportMode, TravelMode> = {
+  walking: 'walk',
+  driving: 'drive',
+  transit: 'transit',
+};
+
+const DUMMY_RESTAURANTS: NavPoint[] = [
+  {name: 'Cafe de Flore', coordinates: [2.3326, 48.854]},
+  {name: 'Le Petit Cler', coordinates: [2.3065, 48.857]},
+  {name: 'Chez Janou', coordinates: [2.3618, 48.8533]},
+];
 
 const ALL_MODES: TravelMode[] = ['walk', 'cycle', 'drive', 'transit'];
 
@@ -101,6 +115,34 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
   const [cachedBanner, setCachedBanner] = useState<string | null>(null);
   const [loadingModes, setLoadingModes] = useState<Record<number, TravelMode | null>>({});
 
+  // Navigation store
+  const navState = useNavStore(s => s.navState);
+  const navDestination = useNavStore(s => s.destination);
+  const navWaypoint = useNavStore(s => s.waypoint);
+  const transportMode = useNavStore(s => s.transportMode);
+  const navLegs = useNavStore(s => s.legs);
+  const estimatedDurations = useNavStore(s => s.estimatedDurations);
+  const isLoadingRoute = useNavStore(s => s.isLoadingRoute);
+  const hungrySheetVisible = useNavStore(s => s.hungrySheetVisible);
+  const {
+    startRouteSelection,
+    selectMode,
+    startNavigation,
+    insertWaypoint,
+    swapWaypoint,
+    showHungrySheet,
+    hideHungrySheet,
+    stopNavigation,
+    setLegs,
+    setEstimatedDurations,
+    setLoading: setNavLoading,
+  } = useNavStore.getState();
+
+  const modeSheetRef = useRef<BottomSheet>(null);
+  const restaurantSheetRef = useRef<BottomSheet>(null);
+  const modeSnapPoints = useMemo(() => ['35%'], []);
+  const restaurantSnapPoints = useMemo(() => ['40%'], []);
+
   // Location + geofencing
   const {location, hasRealGPS, onLocationUpdate, requestPermission} = useLocation();
   const hasCenteredOnUser = useRef(false);
@@ -154,11 +196,14 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
 
   // ─── Center on user's real location on first GPS fix ───
   useEffect(() => {
+    if (navState !== 'idle') {
+      return;
+    }
     if (hasRealGPS && !hasCenteredOnUser.current && mode === 'selection') {
       hasCenteredOnUser.current = true;
       mapRef.current?.flyTo([location.longitude, location.latitude], 14);
     }
-  }, [hasRealGPS, location.longitude, location.latitude, mode]);
+  }, [hasRealGPS, location.longitude, location.latitude, mode, navState]);
 
   // ─── Preview route: current location → first selected place ───
   const firstPlaceId = selectedPlaces[0]?.id ?? null;
@@ -200,14 +245,14 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
 
   // ─── Fly to active stop ───
   useEffect(() => {
-    if (!itinerary || mode !== 'itinerary') {
+    if (!itinerary || mode !== 'itinerary' || navState !== 'idle') {
       return;
     }
     const stop = itinerary.stops[activeStopIndex];
     if (stop) {
       mapRef.current?.flyTo(stop.coordinates, 15);
     }
-  }, [activeStopIndex, itinerary, mode]);
+  }, [activeStopIndex, itinerary, mode, navState]);
 
   // ─── Fit all stops when itinerary loads ───
   useEffect(() => {
@@ -238,6 +283,138 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
       mapRef.current?.fitBounds(ne, sw, [80, 80, 320, 80]);
     }, 300);
   }, [itinerary, mode]);
+
+  // ─── Navigation: compute estimated durations when selecting route ───
+  useEffect(() => {
+    if (navState !== 'selecting_route' || !navDestination || !hasRealGPS) {
+      return;
+    }
+    const userCoords: [number, number] = [location.longitude, location.latitude];
+    const toRad = (d: number) => (d * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(navDestination.coordinates[1] - userCoords[1]);
+    const dLon = toRad(navDestination.coordinates[0] - userCoords[0]);
+    const h =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(userCoords[1])) *
+        Math.cos(toRad(navDestination.coordinates[1])) *
+        Math.sin(dLon / 2) ** 2;
+    const distKm = 2 * R * Math.asin(Math.sqrt(h));
+    setEstimatedDurations({
+      walking: Math.max(1, Math.round((distKm / 5) * 60)),
+      driving: Math.max(1, Math.round((distKm / 30) * 60)),
+      transit: Math.max(1, Math.round((distKm / 25) * 60)),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navState, navDestination]);
+
+  // ─── Navigation: fetch route when navigating starts or waypoints change ───
+  useEffect(() => {
+    if (navState !== 'navigating' || !navDestination || !hasRealGPS) {
+      return;
+    }
+    let cancelled = false;
+    const userCoords: [number, number] = [location.longitude, location.latitude];
+    const travelMode = NAV_MODE_TO_TRAVEL[transportMode];
+
+    (async () => {
+      setNavLoading(true);
+      try {
+        if (navWaypoint) {
+          const [leg1, leg2] = await Promise.all([
+            fetchDirections(userCoords, navWaypoint.coordinates, travelMode),
+            fetchDirections(navWaypoint.coordinates, navDestination.coordinates, travelMode),
+          ]);
+          if (!cancelled) {
+            setLegs([
+              {geometry: leg1.geometry, durationMinutes: leg1.durationMinutes, distanceMeters: leg1.distanceMeters},
+              {geometry: leg2.geometry, durationMinutes: leg2.durationMinutes, distanceMeters: leg2.distanceMeters},
+            ]);
+          }
+        } else {
+          const route = await fetchDirections(userCoords, navDestination.coordinates, travelMode);
+          if (!cancelled) {
+            setLegs([{geometry: route.geometry, durationMinutes: route.durationMinutes, distanceMeters: route.distanceMeters}]);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setError('Could not fetch navigation route');
+        }
+      } finally {
+        if (!cancelled) {
+          setNavLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navState, navDestination?.coordinates?.[0], navWaypoint?.coordinates?.[0], transportMode]);
+
+  // ─── Navigation: fit bounds to show full route ───
+  useEffect(() => {
+    if (navState !== 'navigating' || navLegs.length === 0) {
+      return;
+    }
+    const allCoords = navLegs.flatMap(l => l.geometry.coordinates);
+    if (allCoords.length < 2) {
+      return;
+    }
+    const lngs = allCoords.map(c => c[0]);
+    const lats = allCoords.map(c => c[1]);
+    setTimeout(() => {
+      mapRef.current?.fitBounds(
+        [Math.max(...lngs), Math.max(...lats)],
+        [Math.min(...lngs), Math.min(...lats)],
+        [80, 80, 200, 80],
+      );
+    }, 300);
+  }, [navLegs, navState]);
+
+  // ─── Navigation: handle start button ───
+  const handleStartNavigation = useCallback(() => {
+    startNavigation();
+    modeSheetRef.current?.close();
+  }, [startNavigation]);
+
+  // ─── Navigation: handle navigate to destination ───
+  const handleNavigateTo = useCallback(
+    (place: SelectedPlace) => {
+      startRouteSelection({name: place.name, coordinates: place.coordinates});
+    },
+    [startRouteSelection],
+  );
+
+  // ─── Navigation: handle restaurant selection ───
+  const handleSelectRestaurant = useCallback(
+    (restaurant: NavPoint) => {
+      const userCoords: [number, number] = [location.longitude, location.latitude];
+      insertWaypoint(restaurant, userCoords);
+      hideHungrySheet();
+      restaurantSheetRef.current?.close();
+    },
+    [location, insertWaypoint, hideHungrySheet],
+  );
+
+  // ─── Navigation: handle reroute from Milo ───
+  const handleRerouteFromChat = useCallback(
+    (wp: {name: string; coordinates: [number, number]}) => {
+      if (navState !== 'navigating') {
+        return;
+      }
+      const userCoords: [number, number] = [location.longitude, location.latitude];
+      swapWaypoint({name: wp.name, coordinates: wp.coordinates}, userCoords);
+    },
+    [navState, location, swapWaypoint],
+  );
+
+  // ─── Navigation: stop ───
+  const handleStopNavigation = useCallback(() => {
+    stopNavigation();
+  }, [stopNavigation]);
 
   // ─── Search logic (Search Box API /suggest) ───
   const performSearch = useCallback(async (text: string) => {
@@ -679,13 +856,17 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
       {mapReady && (
         <MapContainer
           ref={mapRef}
-          selectedPlaces={mode === 'selection' ? selectedPlaces : []}
-          itinerary={mode === 'itinerary' ? itinerary : null}
+          selectedPlaces={mode === 'selection' && navState === 'idle' ? selectedPlaces : []}
+          itinerary={mode === 'itinerary' && navState === 'idle' ? itinerary : null}
           activeStopIndex={activeStopIndex}
           userLocation={hasRealGPS ? [location.longitude, location.latitude] : undefined}
-          previewRoute={mode === 'selection' ? previewRoute : null}
+          previewRoute={mode === 'selection' && navState === 'idle' ? previewRoute : null}
           onMarkerPress={handleMarkerPress}
           onLocationUpdate={onLocationUpdate}
+          navLegs={navState === 'navigating' ? navLegs.map(leg => ({leg, mode: transportMode})) : undefined}
+          navWaypoint={navState === 'navigating' && navWaypoint ? navWaypoint.coordinates : null}
+          navDestination={navState !== 'idle' && navDestination ? navDestination.coordinates : null}
+          followUser={navState === 'navigating'}
         />
       )}
 
@@ -784,8 +965,23 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
           </View>
         )}
 
+        {/* Navigate button (single destination, like Google Maps) */}
+        {mode === 'selection' && selectedPlaces.length === 1 && navState === 'idle' && !chatVisible && (
+          <View
+            style={[styles.navigateContainer, {bottom: insets.bottom + 146}]}
+            pointerEvents="box-none">
+            <TouchableOpacity
+              style={styles.navigateBtn}
+              onPress={() => handleNavigateTo(selectedPlaces[0])}
+              activeOpacity={0.85}>
+              <Ionicons name="navigate" size={18} color="#FFFFFF" style={{marginRight: 8}} />
+              <Text style={styles.navigateBtnText}>Directions</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Generate button */}
-        {mode === 'selection' && selectedPlaces.length >= 1 && !chatVisible && (
+        {mode === 'selection' && selectedPlaces.length >= 1 && navState === 'idle' && !chatVisible && (
           <View
             style={[styles.generateContainer, {bottom: insets.bottom + 86}]}
             pointerEvents="box-none">
@@ -855,6 +1051,61 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
             </View>
           )}
 
+        {/* ─── Navigation: stop button ─── */}
+        {navState === 'navigating' && (
+          <TouchableOpacity
+            style={[styles.navStopBtn, {top: topOffset}, isDark && styles.navStopBtnDark]}
+            onPress={handleStopNavigation}
+            activeOpacity={0.85}>
+            <Ionicons name="close" size={20} color="#EF4444" />
+            <Text style={styles.navStopBtnText}>Exit</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* ─── Navigation: info bar ─── */}
+        {navState === 'navigating' && navLegs.length > 0 && (
+          <View
+            style={[styles.navInfoBar, {top: topOffset + 56}, isDark && styles.navInfoBarDark]}>
+            <Ionicons
+              name={transportMode === 'walking' ? 'walk' : transportMode === 'driving' ? 'car' : 'train'}
+              size={18}
+              color="#3B82F6"
+              style={{marginRight: 8}}
+            />
+            <Text style={[styles.navInfoText, isDark && styles.navInfoTextDark]}>
+              {navWaypoint ? `${navWaypoint.name} → ` : ''}
+              {navDestination?.name ?? 'Destination'}
+            </Text>
+            <Text style={styles.navInfoDuration}>
+              {formatDuration(navLegs.reduce((s, l) => s + l.durationMinutes, 0))}
+              {' · '}
+              {formatDistance(navLegs.reduce((s, l) => s + l.distanceMeters, 0))}
+            </Text>
+          </View>
+        )}
+
+        {/* ─── Navigation: loading route ─── */}
+        {navState === 'navigating' && isLoadingRoute && (
+          <View style={[styles.navLoadingBadge, {top: topOffset + 56}]}>
+            <ActivityIndicator size="small" color="#3B82F6" />
+            <Text style={styles.navLoadingText}>Loading route...</Text>
+          </View>
+        )}
+
+        {/* ─── Navigation: "Are you hungry?" FAB ─── */}
+        {navState === 'navigating' && !hungrySheetVisible && !chatVisible && (
+          <TouchableOpacity
+            style={[styles.hungryFab, {bottom: insets.bottom + 88}, isDark && styles.hungryFabDark]}
+            onPress={() => {
+              showHungrySheet();
+              restaurantSheetRef.current?.snapToIndex(0);
+            }}
+            activeOpacity={0.85}>
+            <Text style={styles.hungryFabEmoji}>🍕</Text>
+            <Text style={[styles.hungryFabText, isDark && styles.hungryFabTextDark]}>Hungry?</Text>
+          </TouchableOpacity>
+        )}
+
         {/* ─── Center on my location (Uber-style) ─── */}
         <TouchableOpacity
           style={[styles.locationFab, {bottom: insets.bottom + 88}, isDark && styles.locationFabDark]}
@@ -889,7 +1140,7 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
       </View>
 
       {/* Bottom sheet — itinerary mode */}
-      {mode === 'itinerary' && itinerary && !chatVisible && (
+      {mode === 'itinerary' && itinerary && !chatVisible && navState === 'idle' && (
         <BottomSheet
           ref={sheetRef}
           index={1}
@@ -926,6 +1177,117 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
               />
             }
           />
+        </BottomSheet>
+      )}
+
+      {/* ─── Mode Selection Bottom Sheet ─── */}
+      {navState === 'selecting_route' && navDestination && (
+        <BottomSheet
+          ref={modeSheetRef}
+          index={0}
+          snapPoints={modeSnapPoints}
+          backgroundStyle={[styles.sheetBg, isDark && styles.sheetBgDark]}
+          handleIndicatorStyle={styles.sheetHandle}
+          enablePanDownToClose
+          onClose={stopNavigation}>
+          <View style={styles.modeSheetContent}>
+            <Text style={[styles.modeSheetTitle, isDark && {color: '#F9FAFB'}]}>
+              Get directions to
+            </Text>
+            <Text style={[styles.modeSheetDest, isDark && {color: '#9CA3AF'}]}>
+              {navDestination.name}
+            </Text>
+
+            <View style={styles.modeOptionsRow}>
+              {(['walking', 'driving', 'transit'] as NavTransportMode[]).map(m => {
+                const isActive = transportMode === m;
+                const icon = m === 'walking' ? 'walk' : m === 'driving' ? 'car' : 'train';
+                const label = m === 'walking' ? 'Walk' : m === 'driving' ? 'Drive' : 'Transit';
+                const dur = estimatedDurations[m];
+                return (
+                  <TouchableOpacity
+                    key={m}
+                    style={[
+                      styles.modeOption,
+                      isActive && styles.modeOptionActive,
+                      isDark && !isActive && styles.modeOptionDark,
+                    ]}
+                    onPress={() => selectMode(m)}
+                    activeOpacity={0.7}>
+                    <Ionicons
+                      name={icon}
+                      size={24}
+                      color={isActive ? '#FFFFFF' : isDark ? '#9CA3AF' : '#6B7280'}
+                    />
+                    <Text
+                      style={[
+                        styles.modeOptionLabel,
+                        isActive && styles.modeOptionLabelActive,
+                        isDark && !isActive && {color: '#9CA3AF'},
+                      ]}>
+                      {label}
+                    </Text>
+                    {dur != null && (
+                      <Text
+                        style={[
+                          styles.modeOptionDur,
+                          isActive && styles.modeOptionDurActive,
+                        ]}>
+                        {formatDuration(dur)}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TouchableOpacity
+              style={styles.startNavBtn}
+              onPress={handleStartNavigation}
+              activeOpacity={0.85}>
+              <Ionicons name="navigate" size={18} color="#FFFFFF" style={{marginRight: 8}} />
+              <Text style={styles.startNavBtnText}>Start</Text>
+            </TouchableOpacity>
+          </View>
+        </BottomSheet>
+      )}
+
+      {/* ─── Restaurant Picker Bottom Sheet ─── */}
+      {navState === 'navigating' && hungrySheetVisible && (
+        <BottomSheet
+          ref={restaurantSheetRef}
+          index={0}
+          snapPoints={restaurantSnapPoints}
+          backgroundStyle={[styles.sheetBg, isDark && styles.sheetBgDark]}
+          handleIndicatorStyle={styles.sheetHandle}
+          enablePanDownToClose
+          onClose={hideHungrySheet}>
+          <View style={styles.restaurantSheetContent}>
+            <Text style={[styles.restaurantSheetTitle, isDark && {color: '#F9FAFB'}]}>
+              🍽  Nearby Restaurants
+            </Text>
+            <Text style={[styles.restaurantSheetSub, isDark && {color: '#9CA3AF'}]}>
+              We'll reroute you through the restaurant
+            </Text>
+            {DUMMY_RESTAURANTS.map(r => (
+              <TouchableOpacity
+                key={r.name}
+                style={[styles.restaurantRow, isDark && styles.restaurantRowDark]}
+                onPress={() => handleSelectRestaurant(r)}
+                activeOpacity={0.7}>
+                <View style={styles.restaurantIcon}>
+                  <Text style={{fontSize: 20}}>🍴</Text>
+                </View>
+                <View style={styles.restaurantInfo}>
+                  <Text style={[styles.restaurantName, isDark && {color: '#F9FAFB'}]}>
+                    {r.name}
+                  </Text>
+                  <Text style={styles.restaurantRating}>⭐ 4.{5 + Math.floor(Math.random() * 5)} · Highly rated</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+              </TouchableOpacity>
+            ))}
+          </View>
         </BottomSheet>
       )}
 
@@ -971,6 +1333,8 @@ export default function MainMapScreen({navigation}: MainMapScreenProps) {
           setChatVisible(false);
           setTimeout(() => handleGenerate(), 400);
         }}
+        isNavigating={navState === 'navigating'}
+        onRerouteRequested={handleRerouteFromChat}
       />
     </View>
   );
@@ -1358,4 +1722,188 @@ const styles = StyleSheet.create({
     zIndex: 30,
   },
   cacheBannerText: {fontSize: 12, fontWeight: '600', color: '#92400E'},
+
+  // Navigate button
+  navigateContainer: {
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    alignItems: 'center',
+  },
+  navigateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#10B981',
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    width: '100%',
+    shadowColor: '#10B981',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  navigateBtnText: {color: '#FFFFFF', fontSize: 16, fontWeight: '700'},
+
+  // Navigation stop button
+  navStopBtn: {
+    position: 'absolute',
+    left: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 5,
+    zIndex: 20,
+  },
+  navStopBtnDark: {backgroundColor: '#1F2937'},
+  navStopBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#EF4444',
+    marginLeft: 6,
+  },
+
+  // Navigation info bar
+  navInfoBar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  navInfoBarDark: {backgroundColor: '#1F2937'},
+  navInfoText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1F2937',
+    flex: 1,
+    marginRight: 8,
+  },
+  navInfoTextDark: {color: '#F9FAFB'},
+  navInfoDuration: {fontSize: 12, color: '#6B7280', fontWeight: '600'},
+
+  // Navigation loading badge
+  navLoadingBadge: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1F2937',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  navLoadingText: {color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginLeft: 8},
+
+  // Hungry FAB
+  hungryFab: {
+    position: 'absolute',
+    left: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+    zIndex: 24,
+  },
+  hungryFabDark: {backgroundColor: '#1F2937'},
+  hungryFabEmoji: {fontSize: 20, marginRight: 8},
+  hungryFabText: {fontSize: 15, fontWeight: '700', color: '#1F2937'},
+  hungryFabTextDark: {color: '#F9FAFB'},
+
+  // Mode selection bottom sheet
+  modeSheetContent: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+    paddingBottom: 24,
+  },
+  modeSheetTitle: {fontSize: 18, fontWeight: '700', color: '#1F2937'},
+  modeSheetDest: {fontSize: 14, color: '#6B7280', marginTop: 4, marginBottom: 20},
+  modeOptionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 20,
+  },
+  modeOption: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+    gap: 6,
+  },
+  modeOptionActive: {backgroundColor: '#3B82F6'},
+  modeOptionDark: {backgroundColor: '#1F2937'},
+  modeOptionLabel: {fontSize: 13, fontWeight: '600', color: '#6B7280'},
+  modeOptionLabelActive: {color: '#FFFFFF'},
+  modeOptionDur: {fontSize: 12, fontWeight: '700', color: '#9CA3AF'},
+  modeOptionDurActive: {color: 'rgba(255,255,255,0.85)'},
+  startNavBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3B82F6',
+    borderRadius: 16,
+    paddingVertical: 16,
+    shadowColor: '#3B82F6',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  startNavBtnText: {color: '#FFFFFF', fontSize: 16, fontWeight: '700'},
+
+  // Restaurant picker bottom sheet
+  restaurantSheetContent: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+    paddingBottom: 24,
+  },
+  restaurantSheetTitle: {fontSize: 18, fontWeight: '700', color: '#1F2937'},
+  restaurantSheetSub: {fontSize: 13, color: '#6B7280', marginTop: 4, marginBottom: 16},
+  restaurantRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+  },
+  restaurantRowDark: {backgroundColor: '#1F2937'},
+  restaurantIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FEF3C7',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  restaurantInfo: {flex: 1},
+  restaurantName: {fontSize: 15, fontWeight: '600', color: '#1F2937'},
+  restaurantRating: {fontSize: 12, color: '#6B7280', marginTop: 2},
 });

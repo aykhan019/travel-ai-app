@@ -1,12 +1,19 @@
 import React, {forwardRef, useImperativeHandle, useRef} from 'react';
-import {StyleSheet, Platform, useColorScheme, View} from 'react-native';
+import {StyleSheet, Platform, Text, useColorScheme, View} from 'react-native';
 import Mapbox from '@rnmapbox/maps';
 import type {SelectedPlace} from '../../types/places';
 import type {MapboxLocation} from '../../hooks/useLocation';
-import type {ItineraryContract, RouteSegment} from '../../types/itinerary';
+import type {ItineraryContract, RouteSegment, TravelMode} from '../../types/itinerary';
+import type {NavLeg, NavTransportMode} from '../../store/useNavStore';
 import PlaceMarker from './PlaceMarker';
 import StopMarker from './StopMarker';
 import RoutePolyline from './RoutePolyline';
+
+const NAV_MODE_TO_TRAVEL: Record<NavTransportMode, TravelMode> = {
+  walking: 'walk',
+  driving: 'drive',
+  transit: 'transit',
+};
 
 // Dev/simulator fallback: Sultanahmet, Fatih, Istanbul
 const DEFAULT_CENTER: [number, number] = [28.9768, 41.0054];
@@ -21,6 +28,11 @@ export interface MapContainerRef {
   ) => void;
 }
 
+interface NavLegRender {
+  leg: NavLeg;
+  mode: NavTransportMode;
+}
+
 interface MapContainerProps {
   selectedPlaces?: SelectedPlace[];
   itinerary?: ItineraryContract | null;
@@ -29,11 +41,15 @@ interface MapContainerProps {
   previewRoute?: RouteSegment | null;
   onMarkerPress?: (index: number) => void;
   onLocationUpdate?: (location: MapboxLocation) => void;
+  navLegs?: NavLegRender[];
+  navWaypoint?: [number, number] | null;
+  navDestination?: [number, number] | null;
+  followUser?: boolean;
 }
 
 const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
   (
-    {selectedPlaces = [], itinerary = null, activeStopIndex = 0, userLocation, previewRoute, onMarkerPress, onLocationUpdate},
+    {selectedPlaces = [], itinerary = null, activeStopIndex = 0, userLocation, previewRoute, onMarkerPress, onLocationUpdate, navLegs, navWaypoint, navDestination, followUser},
     ref,
   ) => {
     const cameraRef = useRef<Mapbox.Camera>(null);
@@ -75,7 +91,9 @@ const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
             centerCoordinate: DEFAULT_CENTER,
             zoomLevel: DEFAULT_ZOOM,
           }}
-          animationDuration={0}
+          animationDuration={followUser ? 500 : 0}
+          followUserLocation={followUser}
+          followZoomLevel={followUser ? 16 : undefined}
         />
         <Mapbox.UserLocation
           visible
@@ -126,6 +144,50 @@ const MapContainer = forwardRef<MapContainerRef, MapContainerProps>(
           />
         ))}
 
+        {/* Navigation mode: route polylines */}
+        {navLegs?.map((item, i) => (
+          <RoutePolyline
+            key={`nav-leg-${i}`}
+            segment={{
+              fromStopId: `nav-${i}`,
+              toStopId: `nav-${i + 1}`,
+              mode: NAV_MODE_TO_TRAVEL[item.mode],
+              durationMinutes: item.leg.durationMinutes,
+              distanceMeters: item.leg.distanceMeters,
+              geometry: item.leg.geometry,
+            }}
+            index={`nav-${i}`}
+          />
+        ))}
+
+        {/* Navigation waypoint marker (restaurant) */}
+        {navWaypoint &&
+          Number.isFinite(navWaypoint[0]) &&
+          Number.isFinite(navWaypoint[1]) && (
+          <Mapbox.MarkerView
+            id="nav-waypoint-marker"
+            coordinate={navWaypoint}
+            anchor={{x: 0.5, y: 1}}>
+            <View style={styles.waypointMarker}>
+              <Text style={styles.waypointMarkerText}>🍴</Text>
+            </View>
+          </Mapbox.MarkerView>
+        )}
+
+        {/* Navigation destination marker */}
+        {navDestination &&
+          Number.isFinite(navDestination[0]) &&
+          Number.isFinite(navDestination[1]) && (
+          <Mapbox.MarkerView
+            id="nav-destination-marker"
+            coordinate={navDestination}
+            anchor={{x: 0.5, y: 1}}>
+            <View style={styles.destMarker}>
+              <Text style={styles.destMarkerText}>📍</Text>
+            </View>
+          </Mapbox.MarkerView>
+        )}
+
         {/* User location marker (works even without GPS via fallback) */}
         {userLocation &&
           Number.isFinite(userLocation[0]) &&
@@ -166,6 +228,34 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },
+  waypointMarker: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F59E0B',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  waypointMarkerText: {fontSize: 18},
+  destMarker: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EF4444',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  destMarkerText: {fontSize: 18},
 });
 
 export default MapContainer;
