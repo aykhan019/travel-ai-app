@@ -7,18 +7,26 @@
  *  3. After that, switching transport mode is instant (served from cache, zero wait).
  *  4. "Generate Route" becomes "Start Trip" once a route is ready.
  *
+ * Trip flow (after "Start Trip"):
+ *  5. Trip mode activates — ItinerarySheet hides, TripNavigationBar + TripBottomBar appear.
+ *  6. User taps "I'm Here" when they reach each stop → arrival celebration.
+ *  7. User advances through stops → progress tracked.
+ *  8. All stops visited → TripSummarySheet with stats.
+ *
  * Camera:
  *  • New stop added  → flyTo that stop.
  *  • Route ready     → fitAll (every stop + user position).
  *  • Mode switched   → fitAll instantly.
+ *  • Trip active     → camera follows user with heading.
  */
-import React, {useRef, useCallback, useState} from 'react';
-import {StyleSheet, View, TouchableOpacity, Text, Alert, Dimensions} from 'react-native';
+import React, {useRef, useCallback, useState, useEffect} from 'react';
+import {StyleSheet, View, TouchableOpacity, Text, Dimensions, Platform} from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../types/navigation';
 import {Theme} from '../config/theme';
 import useMapStore from '../store/useMapStore';
+import useTripStore from '../store/useTripStore';
 import useLocation from '../hooks/useLocation';
 import {fetchRoute} from '../services/routing';
 import MapContainer, {type MapContainerRef} from '../components/map/MapContainer';
@@ -26,10 +34,16 @@ import SearchHeader from '../components/common/ErrorBanner';
 import StopsSheet from '../components/itinerary/ItinerarySheet';
 import DrawerMenu from '../components/navigation/DrawerMenu';
 import AIChatOverlay from '../components/chat/AIChatOverlay';
+import TripNavigationBar from '../components/trip/TripNavigationBar';
+import TripBottomBar from '../components/trip/TripBottomBar';
+import StopArrivalSheet from '../components/trip/StopArrivalSheet';
+import TripSummarySheet from '../components/trip/TripSummarySheet';
+import PreviousTripsSheet from '../components/trip/PreviousTripsSheet';
 import type {Place, LngLat} from '../models/Location';
 import type {ComputedRoute} from '../models/Route';
 import {TRAVEL_MODES, type TravelMode} from '../config/constants';
 import useAuthStore from '../store/useAuthStore';
+import useTripHistoryStore, {type SavedTrip} from '../store/useTripHistoryStore';
 import useAppColors from '../hooks/useAppColors';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -44,6 +58,9 @@ const SHEET_HEIGHT_FALLBACK = Dimensions.get('window').height * 0.5;
  */
 const FIT_PADDING: [number, number, number, number] = [210, 60, SHEET_HEIGHT_FALLBACK - 20, 60];
 
+/** Padding used during trip mode (less top space since nav bar replaces search) */
+const TRIP_FIT_PADDING: [number, number, number, number] = [180, 60, 200, 60];
+
 export default function HomeScreen({}: Props) {
   const mapRef = useRef<MapContainerRef>(null);
   const {coordinates, onLocationUpdate} = useLocation();
@@ -56,7 +73,15 @@ export default function HomeScreen({}: Props) {
   /** Controls the slide-in drawer menu. */
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  /** Controls the Previous Trips sheet. */
+  const [previousTripsOpen, setPreviousTripsOpen] = useState(false);
+
   const C = useAppColors();
+
+  /* Load trip history from AsyncStorage on mount */
+  const loadTripHistory = useTripHistoryStore((s) => s.load);
+  const addTripToHistory = useTripHistoryStore((s) => s.addTrip);
+  useEffect(() => { loadTripHistory(); }, [loadTripHistory]);
 
   /**
    * Cache of pre-computed routes, keyed by TravelMode.
@@ -83,12 +108,26 @@ export default function HomeScreen({}: Props) {
   const miloVisible       = useMapStore((s) => s.miloVisible);
   const setMiloVisible    = useMapStore((s) => s.setMiloVisible);
 
+  /* ─── Trip store selectors ─── */
+  const tripStatus     = useTripStore((s) => s.status);
+  const startTrip      = useTripStore((s) => s.startTrip);
+  const arriveAtStop   = useTripStore((s) => s.arriveAtStop);
+  const advanceToNextLeg = useTripStore((s) => s.advanceToNextLeg);
+  const endTrip        = useTripStore((s) => s.endTrip);
+  const tripCurrentLeg = useTripStore((s) => s.currentLegIndex);
+  const tripPlaces     = useTripStore((s) => s.places);
+  const tripVisited    = useTripStore((s) => s.visitedStopIndices);
+  const tripRoute      = useTripStore((s) => s.route);
+  const tripStartedAt  = useTripStore((s) => s.tripStartedAt);
+
+  const isTripActive = tripStatus === 'active' || tripStatus === 'arrived';
+
   /* ─────────────────────────────────────────────────────────────────
      Camera helpers
   ───────────────────────────────────────────────────────────────── */
 
   const fitAll = useCallback(
-    (places: Place[]) => {
+    (places: Place[], tripMode = false) => {
       const allCoords: LngLat[] = [
         coordinates,
         ...places.map((p) => p.coordinates),
@@ -108,10 +147,19 @@ export default function HomeScreen({}: Props) {
         if (lat > maxLat) maxLat = lat;
       }
 
-      mapRef.current?.fitBounds([maxLng, maxLat], [minLng, minLat], FIT_PADDING);
+      const padding = tripMode ? TRIP_FIT_PADDING : FIT_PADDING;
+      mapRef.current?.fitBounds([maxLng, maxLat], [minLng, minLat], padding);
     },
     [coordinates],
   );
+
+  /** During trip, follow user position on the map */
+  useEffect(() => {
+    if (tripStatus === 'active' && coordinates) {
+      // Gently move camera to user's position during active navigation
+      mapRef.current?.flyTo(coordinates, 15);
+    }
+  }, [tripStatus, coordinates]);
 
   /* ─── Place selected from search ─── */
   const handlePlaceSelected = useCallback(
@@ -226,15 +274,70 @@ export default function HomeScreen({}: Props) {
     routeCacheRef.current = {};
   }, [clearPlaces]);
 
-  /* ─── Start trip ─── */
+  /* ─────────────────────────────────────────────────────────────────
+     Trip actions
+  ───────────────────────────────────────────────────────────────── */
+
   const handleStartTrip = useCallback(() => {
     if (!route) return;
-    Alert.alert(
-      'Trip Started!',
-      `Your ${travelMode} route is ready. Follow the highlighted path on the map.`,
-      [{text: 'Got it', style: 'default'}],
-    );
-  }, [route, travelMode]);
+    startTrip(route, selectedPlaces);
+    // Fit camera to show full route in trip mode
+    setTimeout(() => fitAll(selectedPlaces, true), 100);
+  }, [route, selectedPlaces, startTrip, fitAll]);
+
+  /** User taps "I'm Here" in the bottom bar */
+  const handleManualArrival = useCallback(() => {
+    arriveAtStop();
+  }, [arriveAtStop]);
+
+  /** User taps "Next Stop" in the arrival sheet */
+  const handleAdvance = useCallback(() => {
+    advanceToNextLeg();
+    // After advancing, fit camera to remaining stops
+    if (tripPlaces.length > 0) {
+      setTimeout(() => fitAll(tripPlaces, true), 200);
+    }
+  }, [advanceToNextLeg, tripPlaces, fitAll]);
+
+  /** Save current trip snapshot to history before ending. */
+  const saveTripToHistory = useCallback(() => {
+    if (!tripRoute || tripPlaces.length === 0) return;
+    const now = Date.now();
+    const saved: SavedTrip = {
+      id: `trip-${now}`,
+      startedAt: tripStartedAt ? new Date(tripStartedAt).toISOString() : new Date().toISOString(),
+      endedAt: new Date(now).toISOString(),
+      durationSeconds: tripStartedAt ? Math.floor((now - tripStartedAt) / 1000) : 0,
+      distanceMeters: tripRoute.totalDistanceMeters,
+      mode: tripRoute.mode,
+      places: tripPlaces.map((p) => ({
+        name: p.name,
+        address: p.address,
+        coordinates: p.coordinates,
+      })),
+      visitedCount: tripVisited.length,
+      totalStops: tripPlaces.length,
+    };
+    addTripToHistory(saved);
+  }, [tripRoute, tripPlaces, tripVisited, tripStartedAt, addTripToHistory]);
+
+  /** End trip — either from nav bar or arrival sheet */
+  const handleEndTrip = useCallback(() => {
+    saveTripToHistory();
+    endTrip();
+  }, [endTrip, saveTripToHistory]);
+
+  /** Trip completed — "Done" from summary */
+  const handleTripDone = useCallback(() => {
+    saveTripToHistory();
+    endTrip();
+  }, [endTrip, saveTripToHistory]);
+
+  /** Center route during trip */
+  const handleCenterRoute = useCallback(() => {
+    const placesToFit = isTripActive ? tripPlaces : selectedPlaces;
+    fitAll(placesToFit, isTripActive);
+  }, [isTripActive, tripPlaces, selectedPlaces, fitAll]);
 
   /* ─── Menu / drawer ─── */
   const handleMenuPress = useCallback(() => setDrawerOpen(true), []);
@@ -249,49 +352,81 @@ export default function HomeScreen({}: Props) {
         route={route}
         onLocationUpdate={onLocationUpdate}
         onMarkerPress={handleMarkerPress}
+        tripActive={isTripActive}
+        visitedStopIndices={isTripActive ? tripVisited : undefined}
+        currentLegIndex={isTripActive ? tripCurrentLeg : undefined}
       />
 
-      {/* Search header — hidden while drawer is open */}
-      {!drawerOpen && (
-        <SearchHeader
-          proximity={coordinates}
-          onPlaceSelected={handlePlaceSelected}
-          onMenuPress={handleMenuPress}
-        />
+      {/* ─── Planning mode UI ─── */}
+      {!isTripActive && tripStatus !== 'completed' && (
+        <>
+          {/* Search header — hidden while drawer is open */}
+          {!drawerOpen && (
+            <SearchHeader
+              proximity={coordinates}
+              onPlaceSelected={handlePlaceSelected}
+              onMenuPress={handleMenuPress}
+            />
+          )}
+
+          <StopsSheet
+            places={selectedPlaces}
+            travelMode={travelMode}
+            route={route}
+            isRouting={isRouting}
+            routeError={routeError}
+            hasGenerated={hasGenerated}
+            onRemovePlace={handleRemovePlace}
+            onSetTravelMode={handleSetTravelMode}
+            onGenerateRoute={handleGenerateRoute}
+            onStartTrip={handleStartTrip}
+            onClearAll={handleClearAll}
+            onLayout={setSheetHeight}
+          />
+
+          {/* Center-route button — only visible when a route exists and drawer is closed */}
+          {route && !isRouting && !drawerOpen && (
+            <TouchableOpacity
+              style={[styles.centerBtn, {bottom: sheetHeight + 12, backgroundColor: C.bg}]}
+              onPress={() => fitAll(selectedPlaces)}
+              activeOpacity={0.8}>
+              <Ionicons name="locate" size={20} color={Theme.primary} />
+            </TouchableOpacity>
+          )}
+        </>
       )}
 
-      <StopsSheet
-        places={selectedPlaces}
-        travelMode={travelMode}
-        route={route}
-        isRouting={isRouting}
-        routeError={routeError}
-        hasGenerated={hasGenerated}
-        onRemovePlace={handleRemovePlace}
-        onSetTravelMode={handleSetTravelMode}
-        onGenerateRoute={handleGenerateRoute}
-        onStartTrip={handleStartTrip}
-        onClearAll={handleClearAll}
-        onLayout={setSheetHeight}
+      {/* ─── Trip mode UI ─── */}
+      {isTripActive && (
+        <>
+          <TripNavigationBar
+            onEndTrip={handleEndTrip}
+            onCenterRoute={handleCenterRoute}
+          />
+          <TripBottomBar
+            onArrived={handleManualArrival}
+          />
+        </>
+      )}
+
+      {/* Stop arrival celebration */}
+      <StopArrivalSheet
+        onContinue={handleAdvance}
+        onEndTrip={handleEndTrip}
       />
 
-      {/* Center-route button — only visible when a route exists and drawer is closed */}
-      {route && !isRouting && !drawerOpen && (
-        <TouchableOpacity
-          style={[styles.centerBtn, {bottom: sheetHeight + 12, backgroundColor: C.bg}]}
-          onPress={() => fitAll(selectedPlaces)}
-          activeOpacity={0.8}>
-          <Ionicons name="locate" size={20} color={Theme.primary} />
-        </TouchableOpacity>
-      )}
+      {/* Trip completion summary */}
+      <TripSummarySheet onDone={handleTripDone} />
 
-      {/* Milo CTA — hidden while drawer is open */}
-      {!miloVisible && !drawerOpen && selectedPlaces.length === 0 && (
+      {/* Milo CTA — hidden while drawer is open or trip is active */}
+      {!miloVisible && !drawerOpen && !isTripActive && tripStatus !== 'completed' && selectedPlaces.length === 0 && (
         <TouchableOpacity
-          style={styles.miloCta}
+          style={[styles.miloCta, styles.miloctaGradient]}
           onPress={() => setMiloVisible(true)}
-          activeOpacity={0.8}>
-          <Ionicons name="sparkles" size={18} color="#FFF" />
+          activeOpacity={0.75}>
+          <View style={styles.miloIconWrap}>
+            <Ionicons name="sparkles" size={18} color="#FFF" />
+          </View>
           <Text style={styles.miloCtaText}>Chat with Milo</Text>
         </TouchableOpacity>
       )}
@@ -302,15 +437,27 @@ export default function HomeScreen({}: Props) {
         userLocation={coordinates}
       />
 
-      {/* Slide-in drawer menu */}
-      <DrawerMenu
-        visible={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        userName={profile.name}
-        userHandle={profile.handle}
-        userEmail={profile.email}
-        onChatWithMilo={() => setMiloVisible(true)}
-        onLogout={logout}
+      {/* Slide-in drawer menu — hidden during trip */}
+      {!isTripActive && tripStatus !== 'completed' && (
+        <DrawerMenu
+          visible={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          userName={profile.name}
+          userHandle={profile.handle}
+          userEmail={profile.email}
+          onChatWithMilo={() => setMiloVisible(true)}
+          onPreviousTrips={() => {
+            setDrawerOpen(false);
+            setTimeout(() => setPreviousTripsOpen(true), 200);
+          }}
+          onLogout={logout}
+        />
+      )}
+
+      {/* Previous Trips sheet */}
+      <PreviousTripsSheet
+        visible={previousTripsOpen}
+        onClose={() => setPreviousTripsOpen(false)}
       />
     </View>
   );
@@ -341,23 +488,40 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 18,
-    height: 52,
-    borderRadius: 26,
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 0,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: Theme.primary,
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 3},
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 8,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: {width: 0, height: 4},
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+      },
+      android: {elevation: 10},
+    }),
     zIndex: 50,
   },
+  miloctaGradient: {
+    borderWidth: 2,
+    borderColor: Theme.primaryLight,
+  },
+  miloIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   miloCtaText: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
     color: '#FFF',
-    letterSpacing: 0.2,
+    letterSpacing: 0.3,
   },
 });

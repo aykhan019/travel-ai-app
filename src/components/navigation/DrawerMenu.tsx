@@ -27,24 +27,10 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {Theme} from '../../config/theme';
 import useThemeStore, {type ThemeMode} from '../../store/useThemeStore';
+import useAppColors from '../../hooks/useAppColors';
 
 const DRAWER_WIDTH = Dimensions.get('window').width * 0.78;
 const ANIM_DURATION = 260;
-
-/* ─── Local palette — panel is always dark for map contrast ─── */
-const P = {
-  panel:         '#12141C',
-  panelBorder:   '#1E2230',
-  text:          '#F2F4F8',
-  textSub:       '#8A8FA8',
-  icon:          '#9DA3BC',
-  chevron:       '#3A3F55',
-  divider:       '#1E2230',
-  iconBg:        '#1E2230',
-  logout:        '#FF5A5A',
-  toggleBg:      '#1E2230',
-  toggleActive:  Theme.primary,
-};
 
 interface MenuItem {
   key: string;
@@ -105,7 +91,24 @@ export default function DrawerMenu({
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
   const themeMode = useThemeStore((s) => s.mode);
+  const isDark = useThemeStore((s) => s.isDark);
   const setMode   = useThemeStore((s) => s.setMode);
+  const C = useAppColors();
+
+  // Dynamic palette based on current theme
+  const P = {
+    panel:         C.bg,
+    panelBorder:   C.border,
+    text:          C.text,
+    textSub:       C.textSecondary,
+    icon:          C.textSecondary,
+    chevron:       isDark ? '#3A3F55' : '#D1D5DB',
+    divider:       C.divider,
+    iconBg:        C.card,
+    logout:        '#FF5A5A',
+    toggleBg:      C.card,
+    toggleActive:  Theme.primary,
+  };
 
   useEffect(() => {
     if (visible) {
@@ -162,7 +165,11 @@ export default function DrawerMenu({
       key: 'milo',
       label: 'Chat with Milo',
       icon: 'sparkles-outline',
-      onPress: () => { onClose(); onChatWithMilo?.(); },
+      onPress: () => {
+        onClose();
+        // Delay opening chat so drawer close animation and chat open animation overlap smoothly
+        setTimeout(() => onChatWithMilo?.(), 160);
+      },
       badge: 'AI',
     },
   ];
@@ -198,28 +205,25 @@ export default function DrawerMenu({
         style={[
           styles.panel,
           {
+            backgroundColor: P.panel,
+            borderRightColor: P.panelBorder,
             paddingTop: insets.top + 12,
             paddingBottom: insets.bottom + 24,
             transform: [{translateX}],
           },
         ]}>
 
-        {/* ── Close ── */}
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-          <Ionicons name="close" size={20} color={P.textSub} />
-        </TouchableOpacity>
-
         {/* ── Profile header ── */}
         <View style={styles.profileSection}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{initials}</Text>
           </View>
-          <Text style={styles.profileName} numberOfLines={1}>{displayName}</Text>
+          <Text style={[styles.profileName, {color: P.text}]} numberOfLines={1}>{displayName}</Text>
           {displayHandle ? (
-            <Text style={styles.profileHandle}>{displayHandle}</Text>
+            <Text style={[styles.profileHandle, {color: Theme.primary}]}>{displayHandle}</Text>
           ) : null}
           {userEmail ? (
-            <Text style={styles.profileEmail} numberOfLines={1}>{userEmail}</Text>
+            <Text style={[styles.profileEmail, {color: P.textSub}]} numberOfLines={1}>{userEmail}</Text>
           ) : null}
 
           <TouchableOpacity style={styles.editChip} activeOpacity={0.75} onPress={onClose}>
@@ -230,8 +234,8 @@ export default function DrawerMenu({
 
         {/* ── Appearance toggle ── */}
         <View style={styles.toggleSection}>
-          <Text style={styles.toggleLabel}>Appearance</Text>
-          <View style={styles.toggleRow}>
+          <Text style={[styles.toggleLabel, {color: P.textSub}]}>Appearance</Text>
+          <View style={[styles.toggleRow, {backgroundColor: P.iconBg}]}>
             {TOGGLE_OPTIONS.map((opt) => {
               const active = themeMode === opt.mode;
               return (
@@ -245,7 +249,7 @@ export default function DrawerMenu({
                     size={15}
                     color={active ? '#FFF' : P.textSub}
                   />
-                  <Text style={[styles.toggleBtnText, active && styles.toggleBtnTextActive]}>
+                  <Text style={[styles.toggleBtnText, {color: active ? '#FFF' : P.textSub}]}>
                     {opt.label}
                   </Text>
                 </TouchableOpacity>
@@ -254,7 +258,7 @@ export default function DrawerMenu({
           </View>
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, {backgroundColor: P.divider}]} />
 
         {/* ── Primary nav ── */}
         <View style={styles.section}>
@@ -264,10 +268,10 @@ export default function DrawerMenu({
               style={styles.menuItem}
               onPress={item.onPress}
               activeOpacity={0.7}>
-              <View style={styles.menuIconWrap}>
+              <View style={[styles.menuIconWrap, {backgroundColor: P.iconBg}]}>
                 <Ionicons name={item.icon} size={20} color={P.icon} />
               </View>
-              <Text style={styles.menuLabel}>{item.label}</Text>
+              <Text style={[styles.menuLabel, {color: P.text}]}>{item.label}</Text>
               {item.badge && (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{item.badge}</Text>
@@ -278,7 +282,7 @@ export default function DrawerMenu({
           ))}
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, {backgroundColor: P.divider}]} />
 
         {/* ── Secondary nav ── */}
         <View style={styles.section}>
@@ -288,10 +292,10 @@ export default function DrawerMenu({
               style={styles.menuItem}
               onPress={item.onPress}
               activeOpacity={0.7}>
-              <View style={styles.menuIconWrap}>
+              <View style={[styles.menuIconWrap, {backgroundColor: P.iconBg}]}>
                 <Ionicons name={item.icon} size={20} color={P.icon} />
               </View>
-              <Text style={styles.menuLabel}>{item.label}</Text>
+              <Text style={[styles.menuLabel, {color: P.text}]}>{item.label}</Text>
               <Ionicons name="chevron-forward" size={15} color={P.chevron} />
             </TouchableOpacity>
           ))}
@@ -299,17 +303,17 @@ export default function DrawerMenu({
 
         <View style={{flex: 1}} />
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, {backgroundColor: P.divider}]} />
 
         {/* ── Log out ── */}
         <TouchableOpacity
           style={[styles.menuItem, styles.logoutRow]}
           onPress={() => { onClose(); setTimeout(onLogout, 300); }}
           activeOpacity={0.7}>
-          <View style={[styles.menuIconWrap, styles.logoutIconWrap]}>
+          <View style={[styles.menuIconWrap, styles.logoutIconWrap, {backgroundColor: P.iconBg}]}>
             <Ionicons name="log-out-outline" size={20} color={P.logout} />
           </View>
-          <Text style={[styles.menuLabel, styles.logoutLabel]}>Log out</Text>
+          <Text style={[styles.menuLabel, styles.logoutLabel, {color: P.logout}]}>Log out</Text>
         </TouchableOpacity>
       </Animated.View>
     </View>
@@ -327,9 +331,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: DRAWER_WIDTH,
-    backgroundColor: P.panel,
     borderRightWidth: 1,
-    borderRightColor: P.panelBorder,
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -339,20 +341,6 @@ const styles = StyleSheet.create({
       },
       android: {elevation: 24},
     }),
-  },
-
-  /* Close */
-  closeBtn: {
-    position: 'absolute',
-    top: 16,
-    right: 14,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: P.iconBg,
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 10,
   },
 
   /* Profile */
@@ -380,7 +368,6 @@ const styles = StyleSheet.create({
   profileName: {
     fontSize: 17,
     fontWeight: '700',
-    color: P.text,
     letterSpacing: 0.2,
   },
   profileHandle: {
@@ -391,7 +378,6 @@ const styles = StyleSheet.create({
   },
   profileEmail: {
     fontSize: 12,
-    color: P.textSub,
     marginTop: 2,
   },
   editChip: {
@@ -420,14 +406,12 @@ const styles = StyleSheet.create({
   toggleLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: P.textSub,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
     marginBottom: 10,
   },
   toggleRow: {
     flexDirection: 'row',
-    backgroundColor: P.toggleBg,
     borderRadius: 12,
     padding: 3,
     gap: 2,
@@ -442,12 +426,11 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   toggleBtnActive: {
-    backgroundColor: P.toggleActive,
+    backgroundColor: Theme.primary,
   },
   toggleBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: P.textSub,
   },
   toggleBtnTextActive: {
     color: '#FFF',
@@ -456,7 +439,6 @@ const styles = StyleSheet.create({
   /* Divider */
   divider: {
     height: 1,
-    backgroundColor: P.divider,
     marginVertical: 6,
     marginHorizontal: 16,
   },
@@ -478,7 +460,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: P.iconBg,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -486,7 +467,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontWeight: '500',
-    color: P.text,
     letterSpacing: 0.1,
   },
   badge: {
@@ -511,7 +491,5 @@ const styles = StyleSheet.create({
   logoutIconWrap: {
     backgroundColor: '#FF5A5A22',
   },
-  logoutLabel: {
-    color: P.logout,
-  },
+  logoutLabel: {},
 });

@@ -47,9 +47,11 @@ const MODE_COLOR: Record<TravelMode, string> = {
 interface Props {
   leg: RouteLeg;
   index: number;
+  /** When true, the leg is drawn with reduced opacity (visited during trip). */
+  dimmed?: boolean;
 }
 
-export default function RoutePolyline({leg, index}: Props) {
+export default function RoutePolyline({leg, index, dimmed = false}: Props) {
   const allCoords: LngLat[] = leg.geometry?.coordinates ?? [];
   const [visibleCoords, setVisibleCoords] = useState<LngLat[]>([]);
   const rafRef = useRef<number>(0);
@@ -119,7 +121,7 @@ export default function RoutePolyline({leg, index}: Props) {
         style={{
           lineColor: '#FFFFFF',
           lineWidth: isWalking ? 9 : 11,
-          lineOpacity: 0.95,
+          lineOpacity: dimmed ? 0.4 : 0.95,
           lineCap: 'round',
           lineJoin: 'round',
         }}
@@ -131,7 +133,7 @@ export default function RoutePolyline({leg, index}: Props) {
         style={{
           lineColor: color,
           lineWidth: isWalking ? 4 : 6,
-          lineOpacity: 1,
+          lineOpacity: dimmed ? 0.3 : 1,
           lineCap: 'round',
           lineJoin: 'round',
           // Dashed pattern for walking to signal "on foot"

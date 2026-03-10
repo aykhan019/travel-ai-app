@@ -1,12 +1,16 @@
 /**
  * MapContainer — full-screen Mapbox map with camera, markers, routes.
  * Uses the native LocationPuck for user position (avoids turf coordinate crash).
+ *
+ * Trip mode additions:
+ *  • Visited stops show a green checkmark instead of a numbered pin.
+ *  • The current leg's marker pulses / highlights.
+ *  • User heading indicator is always shown during trip.
  */
 import React, {forwardRef, useImperativeHandle, useRef} from 'react';
 import {StyleSheet, Platform, useColorScheme} from 'react-native';
 import Mapbox from '@rnmapbox/maps';
 import {DEFAULT_CENTER, DEFAULT_ZOOM} from '../../config/constants';
-import {Theme} from '../../config/theme';
 import type {Place, LngLat} from '../../models/Location';
 import type {ComputedRoute} from '../../models/Route';
 import type {MapboxLocationEvent} from '../../hooks/useLocation';
@@ -23,10 +27,27 @@ interface Props {
   route?: ComputedRoute | null;
   onLocationUpdate?: (loc: MapboxLocationEvent) => void;
   onMarkerPress?: (index: number) => void;
+  /** True when the user is in active trip/navigation mode. */
+  tripActive?: boolean;
+  /** Indices of stops that have been visited during the trip. */
+  visitedStopIndices?: number[];
+  /** Index of the leg the user is currently navigating. */
+  currentLegIndex?: number;
 }
 
 const MapContainer = forwardRef<MapContainerRef, Props>(
-  ({selectedPlaces = [], route = null, onLocationUpdate, onMarkerPress}, ref) => {
+  (
+    {
+      selectedPlaces = [],
+      route = null,
+      onLocationUpdate,
+      onMarkerPress,
+      tripActive = false,
+      visitedStopIndices = [],
+      currentLegIndex,
+    },
+    ref,
+  ) => {
     const cameraRef = useRef<Mapbox.Camera>(null);
     const isDark = useColorScheme() === 'dark';
 
@@ -72,13 +93,18 @@ const MapContainer = forwardRef<MapContainerRef, Props>(
             animated={false}
             onUpdate={onLocationUpdate}
             androidRenderMode="compass"
-            showsUserHeadingIndicator={Platform.OS === 'ios'}
+            showsUserHeadingIndicator={Platform.OS === 'ios' || tripActive}
           />
         )}
 
         {/* Route polylines */}
         {route?.legs.map((leg, i) => (
-          <RoutePolyline key={`leg-${i}`} leg={leg} index={i} />
+          <RoutePolyline
+            key={`leg-${i}`}
+            leg={leg}
+            index={i}
+            dimmed={tripActive && visitedStopIndices.includes(i)}
+          />
         ))}
 
         {/* Place markers */}
@@ -88,6 +114,8 @@ const MapContainer = forwardRef<MapContainerRef, Props>(
             place={place}
             index={index}
             onPress={() => onMarkerPress?.(index)}
+            visited={tripActive && visitedStopIndices.includes(index)}
+            isCurrent={tripActive && index === currentLegIndex}
           />
         ))}
       </Mapbox.MapView>

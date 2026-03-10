@@ -26,18 +26,25 @@ function resolveIsDark(mode: ThemeMode): boolean {
 }
 
 const useThemeStore = create<ThemeState>((set, get) => {
-  // Listen for system appearance changes so 'system' mode stays in sync
-  Appearance.addChangeListener(() => {
-    const {mode} = get();
-    if (mode === 'system') {
-      set({isDark: resolveIsDark('system')});
+  // Set up system appearance listener once
+  const unsubscribe = Appearance.addChangeListener(() => {
+    const state = get();
+    // Only update if in 'system' mode
+    if (state.mode === 'system') {
+      const newIsDark = Appearance.getColorScheme() === 'dark';
+      if (newIsDark !== state.isDark) {
+        set({isDark: newIsDark});
+      }
     }
   });
 
   return {
     mode: 'system',
     isDark: resolveIsDark('system'),
-    setMode: (mode) => set({mode, isDark: resolveIsDark(mode)}),
+    setMode: (mode: ThemeMode) => {
+      const newIsDark = resolveIsDark(mode);
+      set({mode, isDark: newIsDark});
+    },
   };
 });
 

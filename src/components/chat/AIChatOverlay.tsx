@@ -2,9 +2,12 @@
  * AIChatOverlay — Milo AI assistant bottom-sheet overlay.
  * Includes quick-action buttons (Restaurants, Hotels, Museums)
  * and a text input for free-form chat.
+ *
+ * Animates smoothly from bottom with slide-up and backdrop fade-in.
  */
-import React, {useState, useCallback, useRef} from 'react';
+import React, {useState, useCallback, useRef, useEffect} from 'react';
 import {
+  Animated,
   StyleSheet,
   View,
   Text,
@@ -14,10 +17,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Dimensions,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {Theme} from '../../config/theme';
+import useAppColors from '../../hooks/useAppColors';
 import {AI_QUICK_ACTIONS} from '../../config/constants';
 import {askMilo} from '../../services/gemini';
 import type {MiloResponse} from '../../services/gemini';
@@ -36,14 +41,56 @@ interface Props {
   cityName?: string;
 }
 
+const SCREEN_HEIGHT = Dimensions.get('window').height;
+const SLIDE_DURATION = 300;
+
 export default function AIChatOverlay({visible, onClose, userLocation, cityName}: Props) {
   const insets = useSafeAreaInsets();
+  const C = useAppColors();
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {id: 'welcome', role: 'milo', text: "Hey! I'm Milo, your travel buddy. Ask me anything or tap a quick action below!"},
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const flatListRef = useRef<FlatList>(null);
+
+  // Animation values
+  const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const backdropAnim = useRef(new Animated.Value(0)).current;
+
+  // Animate in/out when visibility changes
+  useEffect(() => {
+    if (visible) {
+      Animated.parallel([
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          damping: 20,
+          stiffness: 140,
+          mass: 1,
+        }),
+        Animated.timing(backdropAnim, {
+          toValue: 1,
+          duration: SLIDE_DURATION,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(slideAnim, {
+          toValue: SCREEN_HEIGHT,
+          duration: SLIDE_DURATION - 50,
+          useNativeDriver: true,
+        }),
+        Animated.timing(backdropAnim, {
+          toValue: 0,
+          duration: SLIDE_DURATION - 50,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [visible, slideAnim, backdropAnim]);
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -95,102 +142,111 @@ export default function AIChatOverlay({visible, onClose, userLocation, cityName}
     [sendMessage],
   );
 
-  if (!visible) return null;
-
   return (
-    <KeyboardAvoidingView
-      style={styles.overlay}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <Animated.View
+      style={[styles.overlay, {opacity: backdropAnim, pointerEvents: visible ? 'auto' : 'none'}]}>
       <TouchableOpacity style={styles.backdrop} onPress={onClose} activeOpacity={1} />
 
-      <View style={[styles.sheet, {paddingBottom: insets.bottom + Theme.space.sm}]}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.handle} />
-          <View style={styles.headerRow}>
-            <View style={styles.titleRow}>
-              <Ionicons name="sparkles" size={18} color={Theme.primary} />
-              <Text style={styles.titleText}>Milo</Text>
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: C.sheet,
+              paddingBottom: insets.bottom + Theme.space.sm,
+              transform: [{translateY: slideAnim}],
+            },
+          ]}>
+          {/* Header */}
+          <View style={styles.header}>
+            <View style={[styles.handle, {backgroundColor: C.border}]} />
+            <View style={styles.headerRow}>
+              <View style={styles.titleRow}>
+                <Ionicons name="sparkles" size={18} color={Theme.primary} />
+                <Text style={[styles.titleText, {color: C.text}]}>Milo</Text>
+              </View>
+              <TouchableOpacity onPress={onClose}>
+                <Ionicons name="close" size={22} color={C.textMuted} />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={22} color={Theme.textMuted} />
-            </TouchableOpacity>
           </View>
-        </View>
 
-        {/* Messages */}
-        <FlatList
-          ref={flatListRef}
-          data={messages}
-          keyExtractor={(item) => item.id}
-          style={styles.messageList}
-          contentContainerStyle={styles.messageContent}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd({animated: true})}
-          renderItem={({item}) => (
-            <View
-              style={[
-                styles.bubble,
-                item.role === 'user' ? styles.userBubble : styles.miloBubble,
-              ]}>
-              <Text
+          {/* Messages */}
+          <FlatList
+            ref={flatListRef}
+            data={messages}
+            keyExtractor={(item) => item.id}
+            style={styles.messageList}
+            contentContainerStyle={styles.messageContent}
+            onContentSizeChange={() => flatListRef.current?.scrollToEnd({animated: true})}
+            renderItem={({item}) => (
+              <View
                 style={[
-                  styles.bubbleText,
-                  item.role === 'user' ? styles.userText : styles.miloText,
+                  styles.bubble,
+                  item.role === 'user' ? styles.userBubble : [styles.miloBubble, {backgroundColor: C.card}],
                 ]}>
-                {item.text}
-              </Text>
+                <Text
+                  style={[
+                    styles.bubbleText,
+                    item.role === 'user' ? styles.userText : [styles.miloText, {color: C.text}],
+                  ]}>
+                  {item.text}
+                </Text>
+              </View>
+            )}
+          />
+
+          {/* Loading indicator */}
+          {loading && (
+            <View style={styles.loadingRow}>
+              <ActivityIndicator size="small" color={Theme.primary} />
+              <Text style={[styles.loadingText, {color: C.textSecondary}]}>Milo is thinking...</Text>
             </View>
           )}
-        />
 
-        {/* Loading indicator */}
-        {loading && (
-          <View style={styles.loadingRow}>
-            <ActivityIndicator size="small" color={Theme.primary} />
-            <Text style={styles.loadingText}>Milo is thinking...</Text>
+          {/* Quick actions */}
+          <View style={styles.quickRow}>
+            {AI_QUICK_ACTIONS.map((action) => (
+              <TouchableOpacity
+                key={action.key}
+                style={[styles.quickBtn, {backgroundColor: C.card}]}
+                onPress={() => handleQuickAction(action.key)}
+                activeOpacity={0.7}>
+                <Ionicons
+                  name={action.icon}
+                  size={22}
+                  color={Theme.primary}
+                  style={styles.quickIcon}
+                />
+                <Text style={[styles.quickLabel, {color: C.textSecondary}]}>{action.label}</Text>
+              </TouchableOpacity>
+            ))}
           </View>
-        )}
 
-        {/* Quick actions */}
-        <View style={styles.quickRow}>
-          {AI_QUICK_ACTIONS.map((action) => (
+          {/* Input */}
+          <View style={styles.inputRow}>
+            <TextInput
+              style={[styles.input, {backgroundColor: C.card, color: C.text}]}
+              placeholder="Ask Milo anything..."
+              placeholderTextColor={C.textMuted}
+              value={input}
+              onChangeText={setInput}
+              returnKeyType="send"
+              onSubmitEditing={() => sendMessage(input)}
+              editable={!loading}
+            />
             <TouchableOpacity
-              key={action.key}
-              style={styles.quickBtn}
-              onPress={() => handleQuickAction(action.key)}
-              activeOpacity={0.7}>
-              <Ionicons
-                name={action.icon}
-                size={22}
-                color={Theme.primary}
-                style={styles.quickIcon}
-              />
-              <Text style={styles.quickLabel}>{action.label}</Text>
+              style={[styles.sendBtn, (!input.trim() || loading) && styles.sendBtnDisabled]}
+              onPress={() => sendMessage(input)}
+              disabled={!input.trim() || loading}>
+              <Ionicons name="send" size={18} color="#FFF" />
             </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Input */}
-        <View style={styles.inputRow}>
-          <TextInput
-            style={styles.input}
-            placeholder="Ask Milo anything..."
-            placeholderTextColor={Theme.textMuted}
-            value={input}
-            onChangeText={setInput}
-            returnKeyType="send"
-            onSubmitEditing={() => sendMessage(input)}
-            editable={!loading}
-          />
-          <TouchableOpacity
-            style={[styles.sendBtn, (!input.trim() || loading) && styles.sendBtnDisabled]}
-            onPress={() => sendMessage(input)}
-            disabled={!input.trim() || loading}>
-            <Ionicons name="send" size={18} color="#FFF" />
-          </TouchableOpacity>
-        </View>
-      </View>
-    </KeyboardAvoidingView>
+          </View>
+        </Animated.View>
+      </KeyboardAvoidingView>
+    </Animated.View>
   );
 }
 
@@ -204,8 +260,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
+  keyboardAvoid: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
   sheet: {
-    backgroundColor: Theme.bg,
     borderTopLeftRadius: Theme.radius.xl,
     borderTopRightRadius: Theme.radius.xl,
     maxHeight: '70%',
@@ -216,7 +275,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: Theme.border,
     marginBottom: Theme.space.sm,
   },
   headerRow: {
@@ -227,7 +285,7 @@ const styles = StyleSheet.create({
     marginBottom: Theme.space.sm,
   },
   titleRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
-  titleText: {fontSize: Theme.font.lg, fontWeight: '700', color: Theme.text},
+  titleText: {fontSize: Theme.font.lg, fontWeight: '700'},
   messageList: {maxHeight: 280},
   messageContent: {paddingVertical: Theme.space.sm},
   bubble: {
@@ -243,18 +301,17 @@ const styles = StyleSheet.create({
   },
   miloBubble: {
     alignSelf: 'flex-start',
-    backgroundColor: Theme.card,
   },
   bubbleText: {fontSize: Theme.font.md, lineHeight: 20},
   userText: {color: '#FFF'},
-  miloText: {color: Theme.text},
+  miloText: {},
   loadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingVertical: Theme.space.xs,
   },
-  loadingText: {fontSize: Theme.font.sm, color: Theme.textSecondary},
+  loadingText: {fontSize: Theme.font.sm},
   quickRow: {
     flexDirection: 'row',
     gap: Theme.space.sm,
@@ -264,11 +321,10 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: Theme.space.sm + 2,
     borderRadius: Theme.radius.md,
-    backgroundColor: Theme.card,
     alignItems: 'center',
   },
   quickIcon: {marginBottom: 4},
-  quickLabel: {fontSize: Theme.font.xs, fontWeight: '600', color: Theme.textSecondary},
+  quickLabel: {fontSize: Theme.font.xs, fontWeight: '600'},
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -278,10 +334,8 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 44,
     borderRadius: Theme.radius.md,
-    backgroundColor: Theme.card,
     paddingHorizontal: Theme.space.md,
     fontSize: Theme.font.md,
-    color: Theme.text,
   },
   sendBtn: {
     width: 44,
