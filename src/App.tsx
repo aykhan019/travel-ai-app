@@ -4,9 +4,14 @@ import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import Mapbox from '@rnmapbox/maps';
 import type {RootStackParamList} from './types/navigation';
 import useAuthStore from './store/useAuthStore';
 import {supabase} from './lib/supabase';
+import {MAPBOX_TOKEN} from './config/constants';
+
+// Initialise Mapbox access token before any map renders
+Mapbox.setAccessToken(MAPBOX_TOKEN);
 import GateScreen from './screens/GateScreen';
 import DescriptionScreen from './screens/DescriptionScreen';
 import LoginScreen from './screens/LoginScreen';
