@@ -1,0 +1,1 @@
+This folder contain out startup project. This project aims to help users to travel cities and generate routes to use. With the help of AI Chat Bot Milo, users can get suggestions, plan and organize their travels.

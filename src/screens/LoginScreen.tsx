@@ -155,7 +155,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
     setSubmitting(true);
     try {
       await login(email.trim(), password);
-      navigation.replace('Main');
+      navigation.replace('Home');
     } catch (err: unknown) {
       const raw = err instanceof Error ? err.message : String(err);
       if (raw.toLowerCase().includes('invalid')) {
@@ -197,7 +197,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
     try {
       const handle = await generateUniqueHandle(fullName.trim());
       await signup(fullName.trim(), email.trim(), password, handle);
-      navigation.replace('Main');
+      navigation.replace('Home');
     } catch (err: unknown) {
       const raw = err instanceof Error ? err.message : String(err);
       if (

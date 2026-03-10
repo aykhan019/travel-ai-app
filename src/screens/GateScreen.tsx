@@ -29,7 +29,7 @@ export default function GateScreen() {
 
     (async () => {
       if (isLoggedIn) {
-        navigation.reset({index: 0, routes: [{name: 'Main'}]});
+        navigation.reset({index: 0, routes: [{name: 'Home'}]});
         return;
       }
 
