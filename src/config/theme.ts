@@ -37,7 +37,8 @@ export const Theme = {
   /* ─── Map-specific ─── */
   routeWalk: '#57C785',
   routeCycle: '#10B981',
-  routeDrive: '#EDDD53',
+  // Bright, modern route colors (avoid yellow for legibility).
+  routeDrive: '#2563EB',
   routeTransit: '#8B5CF6',
   markerDefault: '#57C785',
   markerActive: '#FF3B30',
@@ -80,3 +81,59 @@ export const Theme = {
 } as const;
 
 export type ThemeType = typeof Theme;
+
+/**
+ * Dynamic color tokens — swap between light and dark at runtime.
+ * Components should consume this via useAppColors(), NOT the static Theme object.
+ */
+export interface AppColors {
+  /* Surfaces */
+  bg: string;
+  card: string;
+  sheet: string;
+  /* Text */
+  text: string;
+  textSecondary: string;
+  textMuted: string;
+  /* Border / Divider */
+  border: string;
+  divider: string;
+  /* Brand (static — same in both modes) */
+  primary: string;
+  primaryDark: string;
+  success: string;
+  error: string;
+  warning: string;
+}
+
+export const LightColors: AppColors = {
+  bg:            '#FFFFFF',
+  card:          '#F7F8FA',
+  sheet:         '#FFFFFF',
+  text:          '#1C1C1E',
+  textSecondary: '#6C6C70',
+  textMuted:     '#AEAEB2',
+  border:        '#E5E7EB',
+  divider:       '#F0F0F0',
+  primary:       Theme.primary,
+  primaryDark:   Theme.primaryDark,
+  success:       Theme.success,
+  error:         Theme.error,
+  warning:       Theme.warning,
+};
+
+export const DarkColors: AppColors = {
+  bg:            '#12141C',
+  card:          '#1A1D26',
+  sheet:         '#181B25',
+  text:          '#F2F4F8',
+  textSecondary: '#8A8FA8',
+  textMuted:     '#555A72',
+  border:        '#252836',
+  divider:       '#1E2230',
+  primary:       Theme.primary,
+  primaryDark:   Theme.primaryDark,
+  success:       Theme.success,
+  error:         Theme.error,
+  warning:       Theme.warning,
+};

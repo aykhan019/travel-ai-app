@@ -25,6 +25,8 @@ export interface ComputedRoute {
   totalDurationSeconds: number;
   totalDistanceMeters: number;
   createdAt: string;
+  /** When set, places should be reordered to this visit order (indices into selectedPlaces). */
+  optimizedPlaceIndices?: number[];
 }
 
 /** A waypoint in the user's selected stop list. */

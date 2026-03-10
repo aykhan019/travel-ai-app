@@ -16,8 +16,10 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Theme} from '../../config/theme';
+import useAppColors from '../../hooks/useAppColors';
 import {SEARCH_DEBOUNCE_MS} from '../../config/constants';
 import {suggestPlaces, retrievePlace} from '../../services/search';
 import type {SearchSuggestion, LngLat} from '../../models/Location';
@@ -30,6 +32,8 @@ interface Props {
 
 export default function SearchHeader({proximity, onPlaceSelected, onMenuPress}: Props) {
   const insets = useSafeAreaInsets();
+  const C = useAppColors();
+
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -72,7 +76,9 @@ export default function SearchHeader({proximity, onPlaceSelected, onMenuPress}: 
         onPlaceSelected(place);
         setQuery('');
       } catch (err) {
-        console.warn('Failed to retrieve place:', err);
+        const msg =
+          err instanceof Error ? err.message : typeof err === 'string' ? err : String(err);
+        console.warn('Failed to retrieve place:', msg);
       }
     },
     [onPlaceSelected],
@@ -84,56 +90,79 @@ export default function SearchHeader({proximity, onPlaceSelected, onMenuPress}: 
     <View style={[styles.wrapper, {paddingTop: insets.top + 8}]}>
       <View style={styles.bar}>
         {/* Hamburger */}
-        <TouchableOpacity style={styles.menuBtn} onPress={onMenuPress} activeOpacity={0.7}>
-          <Text style={styles.menuIcon}>☰</Text>
+        <TouchableOpacity
+          style={[styles.menuBtn, {backgroundColor: C.bg}]}
+          onPress={onMenuPress}
+          activeOpacity={0.7}>
+          <Ionicons name="menu" size={22} color={Theme.primary} />
         </TouchableOpacity>
 
-        {/* Search input */}
-        <View style={styles.inputWrap}>
-          <Text style={styles.searchIcon}>🔍</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Search a place…"
-            placeholderTextColor={Theme.textMuted}
-            value={query}
-            onChangeText={setQuery}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setTimeout(() => setFocused(false), 200)}
-            returnKeyType="search"
-            autoCorrect={false}
-          />
-          {loading && <ActivityIndicator size="small" color={Theme.primary} />}
-          {query.length > 0 && !loading && (
-            <TouchableOpacity onPress={() => {setQuery(''); setSuggestions([]);}}>
-              <Text style={styles.clearBtn}>✕</Text>
-            </TouchableOpacity>
+        {/* Search input + dropdown */}
+        <View style={styles.searchArea}>
+          <View style={[
+            styles.inputWrap,
+            {backgroundColor: C.bg, borderColor: focused ? Theme.primary : C.border},
+          ]}>
+            <Ionicons
+              name="search-outline"
+              size={19}
+              color={Theme.primary}
+              style={styles.searchIcon}
+            />
+            <TextInput
+              style={[styles.input, {color: C.text}]}
+              placeholder="Search a place…"
+              placeholderTextColor={C.textMuted}
+              value={query}
+              onChangeText={setQuery}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setTimeout(() => setFocused(false), 200)}
+              returnKeyType="search"
+              autoCorrect={false}
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+            {loading && <ActivityIndicator size="small" color={Theme.primary} />}
+            {query.length > 0 && !loading && (
+              <TouchableOpacity onPress={() => {setQuery(''); setSuggestions([]);}}>
+                <Ionicons name="close" size={18} color={C.textMuted} style={styles.clearBtn} />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Suggestions dropdown */}
+          {showDropdown && (
+            <View style={[styles.dropdown, {backgroundColor: C.bg}]}>
+              <FlatList
+                data={suggestions}
+                keyExtractor={(item) => item.mapboxId}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({item}) => (
+                  <TouchableOpacity
+                    style={[styles.suggestionRow, {borderBottomColor: C.divider}]}
+                    onPress={() => handleSelect(item)}
+                    activeOpacity={0.7}>
+                    <Ionicons
+                      name="location"
+                      size={18}
+                      color={Theme.primary}
+                      style={styles.suggestionIcon}
+                    />
+                    <View style={styles.suggestionText}>
+                      <Text style={[styles.suggestionName, {color: C.text}]} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <Text style={[styles.suggestionAddr, {color: C.textSecondary}]} numberOfLines={1}>
+                        {item.address}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+              />
+            </View>
           )}
         </View>
       </View>
-
-      {/* Suggestions dropdown */}
-      {showDropdown && (
-        <View style={styles.dropdown}>
-          <FlatList
-            data={suggestions}
-            keyExtractor={(item) => item.mapboxId}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({item}) => (
-              <TouchableOpacity
-                style={styles.suggestionRow}
-                onPress={() => handleSelect(item)}
-                activeOpacity={0.7}>
-                <Text style={styles.suggestionName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={styles.suggestionAddr} numberOfLines={1}>
-                  {item.address}
-                </Text>
-              </TouchableOpacity>
-            )}
-          />
-        </View>
-      )}
     </View>
   );
 }
@@ -152,11 +181,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Theme.space.sm,
   },
+  searchArea: {flex: 1, position: 'relative'},
   menuBtn: {
     width: 44,
     height: 44,
     borderRadius: Theme.radius.md,
-    backgroundColor: Theme.bg,
     justifyContent: 'center',
     alignItems: 'center',
     ...Platform.select({
@@ -164,15 +193,14 @@ const styles = StyleSheet.create({
       android: {elevation: 3},
     }),
   },
-  menuIcon: {fontSize: 20, color: Theme.text},
   inputWrap: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     height: 44,
     borderRadius: Theme.radius.md,
-    backgroundColor: Theme.bg,
     paddingHorizontal: Theme.space.sm,
+    borderWidth: 1,
     ...Platform.select({
       ios: {shadowColor: '#000', shadowOffset: {width: 0, height: 2}, shadowOpacity: 0.1, shadowRadius: 4},
       android: {elevation: 3},
@@ -182,13 +210,14 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: Theme.font.md,
-    color: Theme.text,
     padding: 0,
   },
-  clearBtn: {fontSize: 16, color: Theme.textMuted, paddingHorizontal: 4},
+  clearBtn: {fontSize: 16, paddingHorizontal: 4},
   dropdown: {
-    marginTop: 4,
-    backgroundColor: Theme.bg,
+    position: 'absolute',
+    top: 48,
+    left: 0,
+    right: 0,
     borderRadius: Theme.radius.md,
     maxHeight: 260,
     ...Platform.select({
@@ -197,11 +226,14 @@ const styles = StyleSheet.create({
     }),
   },
   suggestionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: Theme.space.md,
     paddingVertical: Theme.space.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Theme.divider,
   },
-  suggestionName: {fontSize: Theme.font.md, color: Theme.text, fontWeight: '600'},
-  suggestionAddr: {fontSize: Theme.font.sm, color: Theme.textSecondary, marginTop: 2},
+  suggestionIcon: {marginRight: 10, marginTop: 1},
+  suggestionText: {flex: 1},
+  suggestionName: {fontSize: Theme.font.md, fontWeight: '600'},
+  suggestionAddr: {fontSize: Theme.font.sm, marginTop: 2},
 });

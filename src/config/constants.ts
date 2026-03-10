@@ -33,14 +33,22 @@ export const MOCK_LOCATION: {
 /* ─── Routing ─── */
 export const MAPBOX_DIRECTIONS_BASE =
   'https://api.mapbox.com/directions/v5/mapbox';
+export const MAPBOX_OPTIMIZATION_BASE =
+  'https://api.mapbox.com/optimized-trips/v1/mapbox';
 
-export type TravelMode = 'walking' | 'cycling' | 'driving' | 'driving-traffic';
+export type TravelMode =
+  | 'driving'
+  | 'transit-metro'
+  | 'transit-bus'
+  | 'cycling'
+  | 'walking';
 
 export const TRAVEL_MODES: {key: TravelMode; label: string; icon: string}[] = [
-  {key: 'walking', label: 'Walk', icon: 'walk'},
+  {key: 'driving', label: 'Car', icon: 'car'},
+  {key: 'transit-metro', label: 'Metro', icon: 'train'},
+  {key: 'transit-bus', label: 'Bus', icon: 'bus'},
   {key: 'cycling', label: 'Cycle', icon: 'bicycle'},
-  {key: 'driving', label: 'Drive', icon: 'car'},
-  {key: 'driving-traffic', label: 'Traffic', icon: 'speedometer'},
+  {key: 'walking', label: 'Walk', icon: 'walk'},
 ];
 
 /* ─── Search ─── */
@@ -52,7 +60,7 @@ export const GEMINI_MODEL = 'gemini-2.0-flash';
 
 /* ─── AI Quick actions ─── */
 export const AI_QUICK_ACTIONS = [
-  {key: 'restaurants', label: 'Restaurants', emoji: '🍽️'},
-  {key: 'hotels', label: 'Hotels', emoji: '🏨'},
-  {key: 'museums', label: 'Museums', emoji: '🏛️'},
+  {key: 'restaurants', label: 'Restaurants', icon: 'restaurant'},
+  {key: 'hotels', label: 'Hotels', icon: 'bed'},
+  {key: 'museums', label: 'Museums', icon: 'business'},
 ] as const;

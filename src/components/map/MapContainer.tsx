@@ -38,8 +38,9 @@ const MapContainer = forwardRef<MapContainerRef, Props>(
           animationDuration: 800,
         });
       },
-      fitBounds: (ne: LngLat, sw: LngLat, padding = [100, 100, 300, 100]) => {
-        cameraRef.current?.fitBounds(ne, sw, padding, 1000);
+      fitBounds: (ne: LngLat, sw: LngLat, padding = [100, 60, 460, 60]) => {
+        // 1200 ms gives a smooth, deliberate zoom-out that feels intentional
+        cameraRef.current?.fitBounds(ne, sw, padding, 1200);
       },
     }));
 

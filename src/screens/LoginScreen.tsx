@@ -16,6 +16,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../types/navigation';
 import Icon from 'react-native-vector-icons/Ionicons';
+import Config from 'react-native-config';
 import Svg, {Path} from 'react-native-svg';
 import ReAnimated, {
   FadeInDown,
@@ -69,10 +70,13 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
   const login = useAuthStore(s => s.login);
   const signup = useAuthStore(s => s.signup);
 
+  const devEmail = __DEV__ ? (Config.DEV_LOGIN_EMAIL as string | undefined) : undefined;
+  const devPassword = __DEV__ ? (Config.DEV_LOGIN_PASSWORD as string | undefined) : undefined;
+
   const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(devEmail ?? '');
+  const [password, setPassword] = useState(devPassword ?? '');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [passwordVisible, setPasswordVisible] = useState(false);

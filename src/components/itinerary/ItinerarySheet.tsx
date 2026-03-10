@@ -1,6 +1,11 @@
 /**
- * StopsSheet — bottom sheet showing selected stops with Generate Route button.
- * Repurposed from ItinerarySheet.tsx.
+ * StopsSheet — bottom sheet showing selected stops.
+ *
+ * Button states:
+ *  • !hasGenerated && !isRouting  → "Generate Route"   (first time only)
+ *  • isRouting                    → spinner inside whichever button is current
+ *  • hasGenerated && route ready  → "Start Trip" (green)
+ *  • hasGenerated && isRouting    → "Start Trip" with spinner (re-computing, never reverts)
  */
 import React from 'react';
 import {
@@ -13,7 +18,9 @@ import {
   Platform,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import {Theme} from '../../config/theme';
+import useAppColors from '../../hooks/useAppColors';
 import {TRAVEL_MODES} from '../../config/constants';
 import type {TravelMode} from '../../config/constants';
 import type {Place} from '../../models/Location';
@@ -26,10 +33,15 @@ interface Props {
   route: ComputedRoute | null;
   isRouting: boolean;
   routeError: string | null;
+  /** True once routes have been computed at least once for the current stops. */
+  hasGenerated: boolean;
   onRemovePlace: (id: string) => void;
   onSetTravelMode: (mode: TravelMode) => void;
   onGenerateRoute: () => void;
+  onStartTrip: () => void;
   onClearAll: () => void;
+  /** Called with the sheet's rendered height so the parent can position buttons above it. */
+  onLayout?: (height: number) => void;
 }
 
 export default function StopsSheet({
@@ -38,20 +50,31 @@ export default function StopsSheet({
   route,
   isRouting,
   routeError,
+  hasGenerated,
   onRemovePlace,
   onSetTravelMode,
   onGenerateRoute,
+  onStartTrip,
   onClearAll,
+  onLayout,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const C = useAppColors();
 
   if (places.length === 0) return null;
 
+  // True only when the route is fully ready and not currently recomputing
+  const routeReady = !!route && !isRouting;
+  // Once generated, always show the Start Trip button (even while loading the next mode)
+  const showStartTrip = hasGenerated;
+
   return (
-    <View style={[styles.container, {paddingBottom: insets.bottom + Theme.space.sm}]}>
+    <View
+      style={[styles.container, {backgroundColor: C.sheet, paddingBottom: insets.bottom + Theme.space.sm}]}
+      onLayout={(e) => onLayout?.(e.nativeEvent.layout.height)}>
       {/* Drag handle */}
       <View style={styles.handleRow}>
-        <View style={styles.handle} />
+        <View style={[styles.handle, {backgroundColor: C.border}]} />
       </View>
 
       {/* Travel mode selector */}
@@ -59,10 +82,15 @@ export default function StopsSheet({
         {TRAVEL_MODES.map((m) => (
           <TouchableOpacity
             key={m.key}
-            style={[styles.modeBtn, travelMode === m.key && styles.modeBtnActive]}
+            style={[styles.modeBtn, {backgroundColor: C.card}, travelMode === m.key && styles.modeBtnActive]}
             onPress={() => onSetTravelMode(m.key)}
             activeOpacity={0.7}>
-            <Text style={[styles.modeLbl, travelMode === m.key && styles.modeLblActive]}>
+            <Ionicons
+              name={m.icon}
+              size={16}
+              color={travelMode === m.key ? '#FFF' : C.textSecondary}
+            />
+            <Text style={[styles.modeLbl, {color: C.textSecondary}, travelMode === m.key && styles.modeLblActive]}>
               {m.label}
             </Text>
           </TouchableOpacity>
@@ -72,27 +100,38 @@ export default function StopsSheet({
       {/* Stops list */}
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         {places.map((place, idx) => (
-          <View key={place.id} style={styles.stopRow}>
+          <View key={place.id} style={[styles.stopRow, {borderBottomColor: C.divider}]}>
             <View style={styles.stopIndex}>
               <Text style={styles.stopIndexTxt}>{idx + 1}</Text>
             </View>
             <View style={styles.stopInfo}>
-              <Text style={styles.stopName} numberOfLines={1}>{place.name}</Text>
-              <Text style={styles.stopAddr} numberOfLines={1}>{place.address}</Text>
+              <Text style={[styles.stopName, {color: C.text}]} numberOfLines={1}>{place.name}</Text>
+              <Text style={[styles.stopAddr, {color: C.textSecondary}]} numberOfLines={1}>{place.address}</Text>
             </View>
-            <TouchableOpacity onPress={() => onRemovePlace(place.id)} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-              <Text style={styles.removeBtn}>✕</Text>
+            <TouchableOpacity
+              onPress={() => onRemovePlace(place.id)}
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+              <Ionicons name="close" size={18} color={C.textMuted} />
             </TouchableOpacity>
           </View>
         ))}
       </ScrollView>
 
-      {/* Route summary */}
-      {route && (
+      {/* Route summary — distance · duration, shown when route is ready */}
+      {routeReady && (
         <View style={styles.routeSummary}>
+          <Ionicons name="checkmark-circle" size={16} color="#22c55e" />
           <Text style={styles.summaryText}>
-            {formatDistance(route.totalDistanceMeters)} · {formatDuration(route.totalDurationSeconds)}
+            {formatDistance(route!.totalDistanceMeters)} · {formatDuration(route!.totalDurationSeconds)}
           </Text>
+        </View>
+      )}
+
+      {/* Show a subtle "computing…" line while re-routing after first gen */}
+      {hasGenerated && isRouting && (
+        <View style={styles.routeSummary}>
+          <ActivityIndicator size="small" color={Theme.primary} />
+          <Text style={[styles.computingText, {color: C.textSecondary}]}>Computing route…</Text>
         </View>
       )}
 
@@ -103,21 +142,41 @@ export default function StopsSheet({
 
       {/* Action buttons */}
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.clearBtn} onPress={onClearAll} activeOpacity={0.7}>
-          <Text style={styles.clearTxt}>Clear All</Text>
+        <TouchableOpacity style={[styles.clearBtn, {backgroundColor: C.card}]} onPress={onClearAll} activeOpacity={0.7}>
+          <Text style={[styles.clearTxt, {color: C.textSecondary}]}>Clear All</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.generateBtn, (isRouting || places.length < 1) && styles.generateBtnDisabled]}
-          onPress={onGenerateRoute}
-          disabled={isRouting || places.length < 1}
-          activeOpacity={0.7}>
-          {isRouting ? (
-            <ActivityIndicator size="small" color="#FFF" />
-          ) : (
-            <Text style={styles.generateTxt}>Generate Route</Text>
-          )}
-        </TouchableOpacity>
+        {showStartTrip ? (
+          /* ── Start Trip ── */
+          <TouchableOpacity
+            style={[styles.startBtn, isRouting && styles.startBtnBusy]}
+            onPress={onStartTrip}
+            disabled={isRouting}
+            activeOpacity={0.8}>
+            {isRouting ? (
+              <ActivityIndicator size="small" color="#FFF" />
+            ) : (
+              <Ionicons name="navigate" size={18} color="#FFF" />
+            )}
+            <Text style={styles.startTxt}>Start Trip</Text>
+          </TouchableOpacity>
+        ) : (
+          /* ── Generate Route ── */
+          <TouchableOpacity
+            style={[styles.generateBtn, (isRouting || places.length < 1) && styles.btnDisabled]}
+            onPress={onGenerateRoute}
+            disabled={isRouting || places.length < 1}
+            activeOpacity={0.7}>
+            {isRouting ? (
+              <ActivityIndicator size="small" color="#FFF" />
+            ) : (
+              <>
+                <Ionicons name="map" size={18} color="#FFF" />
+                <Text style={styles.generateTxt}>Generate Route</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -133,7 +192,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: Theme.radius.xl,
     borderTopRightRadius: Theme.radius.xl,
     paddingHorizontal: Theme.space.md,
-    maxHeight: '45%',
+    maxHeight: '50%',
     ...Platform.select({
       ios: {shadowColor: '#000', shadowOffset: {width: 0, height: -3}, shadowOpacity: 0.12, shadowRadius: 8},
       android: {elevation: 10},
@@ -148,7 +207,7 @@ const styles = StyleSheet.create({
   },
   modesRow: {
     flexDirection: 'row',
-    gap: Theme.space.sm,
+    gap: Theme.space.xs ?? 4,
     marginBottom: Theme.space.sm,
   },
   modeBtn: {
@@ -157,11 +216,12 @@ const styles = StyleSheet.create({
     borderRadius: Theme.radius.sm,
     backgroundColor: Theme.card,
     alignItems: 'center',
+    gap: 3,
   },
   modeBtnActive: {
     backgroundColor: Theme.primary,
   },
-  modeLbl: {fontSize: Theme.font.sm, fontWeight: '600', color: Theme.textSecondary},
+  modeLbl: {fontSize: 10, fontWeight: '600', color: Theme.textSecondary},
   modeLblActive: {color: '#FFF'},
   list: {maxHeight: 160},
   stopRow: {
@@ -184,15 +244,18 @@ const styles = StyleSheet.create({
   stopInfo: {flex: 1, marginRight: Theme.space.sm},
   stopName: {fontSize: Theme.font.md, fontWeight: '600', color: Theme.text},
   stopAddr: {fontSize: Theme.font.xs, color: Theme.textSecondary, marginTop: 1},
-  removeBtn: {fontSize: 16, color: Theme.textMuted, paddingHorizontal: 4},
   routeSummary: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: Theme.space.sm,
+    gap: 6,
   },
+  summaryIcon: {},
   summaryText: {
     fontSize: Theme.font.md,
     fontWeight: '700',
-    color: Theme.primary,
+    color: Theme.success ?? '#22c55e',
   },
   errorText: {
     fontSize: Theme.font.sm,
@@ -211,15 +274,37 @@ const styles = StyleSheet.create({
     borderRadius: Theme.radius.md,
     backgroundColor: Theme.card,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   clearTxt: {fontSize: Theme.font.md, fontWeight: '600', color: Theme.textSecondary},
   generateBtn: {
     flex: 2,
+    flexDirection: 'row',
     paddingVertical: 14,
     borderRadius: Theme.radius.md,
     backgroundColor: Theme.primary,
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
-  generateBtnDisabled: {opacity: 0.5},
+  startBtn: {
+    flex: 2,
+    flexDirection: 'row',
+    paddingVertical: 14,
+    borderRadius: Theme.radius.md,
+    backgroundColor: '#22c55e',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  startBtnBusy: {opacity: 0.75},
+  btnDisabled: {opacity: 0.5},
   generateTxt: {fontSize: Theme.font.md, fontWeight: '700', color: '#FFF'},
+  startTxt: {fontSize: Theme.font.md, fontWeight: '700', color: '#FFF'},
+  computingText: {
+    fontSize: Theme.font.sm,
+    fontWeight: '500',
+    color: Theme.textSecondary,
+    marginLeft: 6,
+  },
 });

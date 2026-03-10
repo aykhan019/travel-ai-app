@@ -16,6 +16,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import {Theme} from '../../config/theme';
 import {AI_QUICK_ACTIONS} from '../../config/constants';
 import {askMilo} from '../../services/gemini';
@@ -38,7 +39,7 @@ interface Props {
 export default function AIChatOverlay({visible, onClose, userLocation, cityName}: Props) {
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([
-    {id: 'welcome', role: 'milo', text: "Hey! I'm Milo, your travel buddy 🌍 Ask me anything or tap a quick action below!"},
+    {id: 'welcome', role: 'milo', text: "Hey! I'm Milo, your travel buddy. Ask me anything or tap a quick action below!"},
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -107,9 +108,12 @@ export default function AIChatOverlay({visible, onClose, userLocation, cityName}
         <View style={styles.header}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
-            <Text style={styles.title}>🤖 Milo</Text>
+            <View style={styles.titleRow}>
+              <Ionicons name="sparkles" size={18} color={Theme.primary} />
+              <Text style={styles.titleText}>Milo</Text>
+            </View>
             <TouchableOpacity onPress={onClose}>
-              <Text style={styles.closeBtn}>✕</Text>
+              <Ionicons name="close" size={22} color={Theme.textMuted} />
             </TouchableOpacity>
           </View>
         </View>
@@ -143,7 +147,7 @@ export default function AIChatOverlay({visible, onClose, userLocation, cityName}
         {loading && (
           <View style={styles.loadingRow}>
             <ActivityIndicator size="small" color={Theme.primary} />
-            <Text style={styles.loadingText}>Milo is thinking…</Text>
+            <Text style={styles.loadingText}>Milo is thinking...</Text>
           </View>
         )}
 
@@ -155,7 +159,12 @@ export default function AIChatOverlay({visible, onClose, userLocation, cityName}
               style={styles.quickBtn}
               onPress={() => handleQuickAction(action.key)}
               activeOpacity={0.7}>
-              <Text style={styles.quickEmoji}>{action.emoji}</Text>
+              <Ionicons
+                name={action.icon}
+                size={22}
+                color={Theme.primary}
+                style={styles.quickIcon}
+              />
               <Text style={styles.quickLabel}>{action.label}</Text>
             </TouchableOpacity>
           ))}
@@ -165,7 +174,7 @@ export default function AIChatOverlay({visible, onClose, userLocation, cityName}
         <View style={styles.inputRow}>
           <TextInput
             style={styles.input}
-            placeholder="Ask Milo anything…"
+            placeholder="Ask Milo anything..."
             placeholderTextColor={Theme.textMuted}
             value={input}
             onChangeText={setInput}
@@ -177,7 +186,7 @@ export default function AIChatOverlay({visible, onClose, userLocation, cityName}
             style={[styles.sendBtn, (!input.trim() || loading) && styles.sendBtnDisabled]}
             onPress={() => sendMessage(input)}
             disabled={!input.trim() || loading}>
-            <Text style={styles.sendIcon}>↑</Text>
+            <Ionicons name="send" size={18} color="#FFF" />
           </TouchableOpacity>
         </View>
       </View>
@@ -217,8 +226,8 @@ const styles = StyleSheet.create({
     width: '100%',
     marginBottom: Theme.space.sm,
   },
-  title: {fontSize: Theme.font.lg, fontWeight: '700', color: Theme.text},
-  closeBtn: {fontSize: 20, color: Theme.textMuted, padding: 4},
+  titleRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  titleText: {fontSize: Theme.font.lg, fontWeight: '700', color: Theme.text},
   messageList: {maxHeight: 280},
   messageContent: {paddingVertical: Theme.space.sm},
   bubble: {
@@ -258,7 +267,7 @@ const styles = StyleSheet.create({
     backgroundColor: Theme.card,
     alignItems: 'center',
   },
-  quickEmoji: {fontSize: 22, marginBottom: 2},
+  quickIcon: {marginBottom: 4},
   quickLabel: {fontSize: Theme.font.xs, fontWeight: '600', color: Theme.textSecondary},
   inputRow: {
     flexDirection: 'row',
@@ -283,5 +292,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sendBtnDisabled: {opacity: 0.4},
-  sendIcon: {fontSize: 20, fontWeight: '700', color: '#FFF'},
 });

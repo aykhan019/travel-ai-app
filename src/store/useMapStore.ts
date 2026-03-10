@@ -1,6 +1,5 @@
 /**
  * Map ViewModel — manages selected places, route state, user location.
- * This is the MVVM "ViewModel" for the map screen.
  */
 import {create} from 'zustand';
 import type {Place, UserLocation, LngLat} from '../models/Location';
@@ -18,7 +17,7 @@ interface MapState {
   selectedPlaces: Place[];
   addPlace: (place: Place) => void;
   removePlace: (id: string) => void;
-  reorderPlaces: (places: Place[]) => void;
+  reorderPlaces: (places: Place[], opts?: {keepRoute?: boolean}) => void;
   clearPlaces: () => void;
 
   /* ─── Route ─── */
@@ -27,6 +26,11 @@ interface MapState {
   isRouting: boolean;
   routeError: string | null;
   setRoute: (route: ComputedRoute | null) => void;
+  /**
+   * Atomically switch mode + displayed route in a single render.
+   * Pass null for route when no cache entry exists yet.
+   */
+  switchModeAndRoute: (mode: TravelMode, route: ComputedRoute | null) => void;
   setTravelMode: (mode: TravelMode) => void;
   setRouting: (v: boolean) => void;
   setRouteError: (err: string | null) => void;
@@ -63,16 +67,24 @@ const useMapStore = create<MapState>((set) => ({
       selectedPlaces: s.selectedPlaces.filter((p) => p.id !== id),
       route: null,
     })),
-  reorderPlaces: (places) => set({selectedPlaces: places, route: null}),
+  reorderPlaces: (places, opts) =>
+    set((s) => ({
+      selectedPlaces: places,
+      route: opts?.keepRoute ? s.route : null,
+    })),
   clearPlaces: () => set({selectedPlaces: [], route: null}),
 
   /* ─── Route ─── */
   route: null,
-  travelMode: 'walking',
+  travelMode: 'driving',
   isRouting: false,
   routeError: null,
   setRoute: (route) => set({route, isRouting: false, routeError: null}),
-  setTravelMode: (mode) => set({travelMode: mode, route: null}),
+  // Single atomic update: mode + route together → zero-flash transition.
+  switchModeAndRoute: (mode, route) =>
+    set({travelMode: mode, route, routeError: null, isRouting: false}),
+  // Simple mode-only update (used before any route has been generated).
+  setTravelMode: (mode) => set({travelMode: mode, routeError: null}),
   setRouting: (v) => set({isRouting: v}),
   setRouteError: (err) => set({routeError: err, isRouting: false}),
 
