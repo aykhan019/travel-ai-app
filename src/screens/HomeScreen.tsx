@@ -41,7 +41,9 @@ import TripSummarySheet from '../components/trip/TripSummarySheet';
 import PreviousTripsSheet from '../components/trip/PreviousTripsSheet';
 import SavedTripsSheet from '../components/trip/SavedTripsSheet';
 import SavedPlacesSheet from '../components/trip/SavedPlacesSheet';
+import ExploreRoutesSheet from '../components/trip/ExploreRoutesSheet';
 import type {Place, LngLat} from '../models/Location';
+import type {ExploreRoute} from '../services/exploreRoutes';
 import type {ComputedRoute} from '../models/Route';
 import {TRAVEL_MODES, type TravelMode} from '../config/constants';
 import useAuthStore from '../store/useAuthStore';
@@ -85,6 +87,9 @@ export default function HomeScreen({}: Props) {
 
   /** Controls the Saved Places sheet. */
   const [savedPlacesOpen, setSavedPlacesOpen] = useState(false);
+
+  /** Controls the Explore Routes sheet. */
+  const [exploreRoutesOpen, setExploreRoutesOpen] = useState(false);
 
   const C = useAppColors();
 
@@ -321,6 +326,34 @@ export default function HomeScreen({}: Props) {
     [clearPlaces, addPlace, setTravelMode, fitAll],
   );
 
+  /* ─── Plan a trip from Explore Routes ─── */
+  const handlePlanTrip = useCallback(
+    (exploreRoute: ExploreRoute) => {
+      // Clear existing state
+      clearPlaces();
+      routeCacheRef.current = {};
+
+      // Load the route's stops as places
+      const placesToAdd: Place[] = exploreRoute.stops.map((s, i) => ({
+        id: `explore-${exploreRoute.id}-${i}-${Date.now()}`,
+        name: s.name,
+        address: s.address,
+        coordinates: s.coordinates,
+      }));
+      placesToAdd.forEach((p) => addPlace(p));
+
+      // Set the route's travel mode
+      setTravelMode(exploreRoute.mode);
+
+      // Close the explore routes sheet
+      setExploreRoutesOpen(false);
+
+      // Fit camera to the new stops after a brief delay
+      setTimeout(() => fitAll(placesToAdd), 200);
+    },
+    [clearPlaces, addPlace, setTravelMode, fitAll],
+  );
+
   /* ─────────────────────────────────────────────────────────────────
      Trip actions
   ───────────────────────────────────────────────────────────────── */
@@ -410,7 +443,7 @@ export default function HomeScreen({}: Props) {
       {!isTripActive && tripStatus !== 'completed' && (
         <>
           {/* Search header — hidden while drawer, previous trips, or saved trips sheet is open */}
-          {!drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && (
+          {!drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && (
             <SearchHeader
               proximity={coordinates}
               onPlaceSelected={handlePlaceSelected}
@@ -434,7 +467,7 @@ export default function HomeScreen({}: Props) {
           />
 
           {/* Center-route button — only visible when a route exists and drawer/trips sheets are closed */}
-          {route && !isRouting && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && (
+          {route && !isRouting && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && (
             <TouchableOpacity
               style={[styles.centerBtn, {bottom: sheetHeight + 12, backgroundColor: C.bg}]}
               onPress={() => fitAll(selectedPlaces)}
@@ -468,7 +501,7 @@ export default function HomeScreen({}: Props) {
       <TripSummarySheet onDone={handleTripDone} />
 
       {/* Milo CTA — hidden while drawer is open or trip is active */}
-      {!miloVisible && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !isTripActive && tripStatus !== 'completed' && selectedPlaces.length === 0 && (
+      {!miloVisible && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !isTripActive && tripStatus !== 'completed' && selectedPlaces.length === 0 && (
         <TouchableOpacity
           style={[styles.miloCta, styles.miloctaGradient]}
           onPress={() => setMiloVisible(true)}
@@ -506,6 +539,10 @@ export default function HomeScreen({}: Props) {
           onSavedPlaces={() => {
             setDrawerOpen(false);
             setTimeout(() => setSavedPlacesOpen(true), 200);
+          }}
+          onExploreRoutes={() => {
+            setDrawerOpen(false);
+            setTimeout(() => setExploreRoutesOpen(true), 200);
           }}
           onLogout={logout}
         />
@@ -545,6 +582,18 @@ export default function HomeScreen({}: Props) {
           setSavedPlacesOpen(false);
           mapRef.current?.flyTo(place.coordinates, 14);
         }}
+      />
+
+      {/* Explore Routes sheet */}
+      <ExploreRoutesSheet
+        visible={exploreRoutesOpen}
+        onClose={() => {
+          setExploreRoutesOpen(false);
+          setTimeout(() => setDrawerOpen(true), 200);
+        }}
+        userLocation={coordinates}
+        onPlanTrip={handlePlanTrip}
+        onAskMilo={() => setMiloVisible(true)}
       />
     </View>
   );

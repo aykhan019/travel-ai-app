@@ -61,7 +61,9 @@ export async function askMilo(
   });
 
   if (!res.ok) {
-    throw new Error(`Gemini request failed: ${res.status}`);
+    const errBody = await res.text();
+    console.error('[Milo] Gemini error body:', errBody);
+    throw new Error(`Gemini request failed: ${res.status} — ${errBody}`);
   }
 
   const data: any = await res.json();
