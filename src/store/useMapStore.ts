@@ -76,7 +76,7 @@ const useMapStore = create<MapState>((set) => ({
 
   /* ─── Route ─── */
   route: null,
-  travelMode: 'driving',
+  travelMode: 'walking',
   isRouting: false,
   routeError: null,
   setRoute: (route) => set({route, isRouting: false, routeError: null}),

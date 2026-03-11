@@ -25,6 +25,7 @@ import {Theme} from '../../config/theme';
 import useAppColors from '../../hooks/useAppColors';
 import useTripStore from '../../store/useTripStore';
 import {formatDuration, formatDistance} from '../../services/routing';
+import useSettingsStore from '../../store/useSettingsStore';
 import type {TravelMode} from '../../config/constants';
 
 const MODE_ICON: Record<TravelMode, string> = {
@@ -52,6 +53,7 @@ export default function TripNavigationBar({onEndTrip, onCenterRoute}: Props) {
   const insets = useSafeAreaInsets();
   const C = useAppColors();
 
+  const distanceUnit = useSettingsStore((s) => s.distanceUnit);
   const status = useTripStore((s) => s.status);
   const route = useTripStore((s) => s.route);
   const places = useTripStore((s) => s.places);
@@ -140,7 +142,7 @@ export default function TripNavigationBar({onEndTrip, onCenterRoute}: Props) {
         <View style={styles.distBadge}>
           <Ionicons name={MODE_ICON[mode]} size={14} color={modeColor} />
           <Text style={[styles.distText, {color: modeColor}]}>
-            {formatDistance(remainingDist)}
+            {formatDistance(remainingDist, distanceUnit)}
           </Text>
         </View>
       </View>

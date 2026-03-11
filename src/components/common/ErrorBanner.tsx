@@ -174,7 +174,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 100,
-    paddingHorizontal: Theme.space.md,
+    paddingLeft: Theme.space.md,
+    paddingRight: 60,
   },
   bar: {
     flexDirection: 'row',

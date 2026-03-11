@@ -14,6 +14,7 @@ import {DEFAULT_CENTER, DEFAULT_ZOOM} from '../../config/constants';
 import type {Place, LngLat} from '../../models/Location';
 import type {ComputedRoute} from '../../models/Route';
 import type {MapboxLocationEvent} from '../../hooks/useLocation';
+import type {MapStyle} from '../../store/useSettingsStore';
 import PlaceMarker from './PlaceMarker';
 import RoutePolyline from './RoutePolyline';
 
@@ -33,6 +34,10 @@ interface Props {
   visitedStopIndices?: number[];
   /** Index of the leg the user is currently navigating. */
   currentLegIndex?: number;
+  /** Map style preference from settings. */
+  mapStylePref?: MapStyle;
+  /** Show traffic layer on the map. */
+  showTraffic?: boolean;
 }
 
 const MapContainer = forwardRef<MapContainerRef, Props>(
@@ -45,6 +50,8 @@ const MapContainer = forwardRef<MapContainerRef, Props>(
       tripActive = false,
       visitedStopIndices = [],
       currentLegIndex,
+      mapStylePref = 'streets',
+      showTraffic = false,
     },
     ref,
   ) => {
@@ -65,7 +72,17 @@ const MapContainer = forwardRef<MapContainerRef, Props>(
       },
     }));
 
-    const mapStyle = isDark ? Mapbox.StyleURL.Dark : Mapbox.StyleURL.Street;
+    /* Resolve Mapbox style URL from user preference + dark mode */
+    let mapStyle: string;
+    if (mapStylePref === 'satellite') {
+      mapStyle = Mapbox.StyleURL.SatelliteStreet;
+    } else if (mapStylePref === 'outdoors') {
+      mapStyle = isDark
+        ? Mapbox.StyleURL.Dark
+        : Mapbox.StyleURL.Outdoors || 'mapbox://styles/mapbox/outdoors-v12';
+    } else {
+      mapStyle = isDark ? Mapbox.StyleURL.Dark : Mapbox.StyleURL.Street;
+    }
 
     return (
       <Mapbox.MapView

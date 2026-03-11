@@ -21,6 +21,7 @@ import useAppColors from '../../hooks/useAppColors';
 import useTripStore from '../../store/useTripStore';
 import useSavedPlacesStore from '../../store/useSavedPlacesStore';
 import {formatDistance, formatDuration} from '../../services/routing';
+import useSettingsStore from '../../store/useSettingsStore';
 
 interface Props {
   onContinue: () => void;
@@ -30,6 +31,7 @@ interface Props {
 export default function StopArrivalSheet({onContinue, onEndTrip}: Props) {
   const insets = useSafeAreaInsets();
   const C = useAppColors();
+  const distanceUnit = useSettingsStore((s) => s.distanceUnit);
 
   const status = useTripStore((s) => s.status);
   const places = useTripStore((s) => s.places);
@@ -154,7 +156,7 @@ export default function StopArrivalSheet({onContinue, onEndTrip}: Props) {
             <View style={styles.stat}>
               <Ionicons name="speedometer-outline" size={16} color={Theme.primary} />
               <Text style={[styles.statValue, {color: C.text}]}>
-                {formatDistance(currentLeg.distanceMeters)}
+                {formatDistance(currentLeg.distanceMeters, distanceUnit)}
               </Text>
               <Text style={[styles.statLabel, {color: C.textSecondary}]}>distance</Text>
             </View>

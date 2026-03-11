@@ -2,7 +2,7 @@
  * SettingsSheet — full-screen overlay for app preferences.
  *
  * Sections:
- *  1. Profile — edit name, handle, home city
+ *  1. Appearance — theme toggle
  *  2. Navigation — default mode, distance unit, highway/toll avoidance
  *  3. Map — map style, traffic overlay
  *  4. Notifications — arrival alerts, trip reminders
@@ -13,7 +13,7 @@
  * Same slide-in pattern as PreviousTripsSheet / SavedTripsSheet.
  * Back button re-opens the drawer menu.
  */
-import React, {useEffect, useRef, useState, useCallback} from 'react';
+import React, {useEffect, useRef, useCallback} from 'react';
 import {
   Animated,
   StyleSheet,
@@ -23,7 +23,6 @@ import {
   View,
   ScrollView,
   Switch,
-  TextInput,
   Alert,
   Platform,
 } from 'react-native';
@@ -32,7 +31,6 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {Theme} from '../../config/theme';
 import useAppColors from '../../hooks/useAppColors';
 import useThemeStore, {type ThemeMode} from '../../store/useThemeStore';
-import useAuthStore from '../../store/useAuthStore';
 import useSettingsStore, {
   type DistanceUnit,
   type MapStyle,
@@ -76,9 +74,6 @@ export default function SettingsSheet({visible, onClose}: Props) {
   const themeMode = useThemeStore((s) => s.mode);
   const setThemeMode = useThemeStore((s) => s.setMode);
 
-  const profile = useAuthStore((s) => s.profile);
-  const updateProfile = useAuthStore((s) => s.updateProfile);
-
   const settings = useSettingsStore();
   const setSetting = useSettingsStore((s) => s.set);
 
@@ -89,26 +84,6 @@ export default function SettingsSheet({visible, onClose}: Props) {
   const tripHistoryCount = useTripHistoryStore((s) => s.trips.length);
   const savedTripsCount = useSavedTripsStore((s) => s.trips.length);
   const savedPlacesCount = useSavedPlacesStore((s) => s.places.length);
-
-  /* ─── Editing states ─── */
-  const [editingName, setEditingName] = useState(false);
-  const [editingHandle, setEditingHandle] = useState(false);
-  const [editingCity, setEditingCity] = useState(false);
-  const [nameVal, setNameVal] = useState(profile.name);
-  const [handleVal, setHandleVal] = useState(profile.handle);
-  const [cityVal, setCityVal] = useState(profile.homeCity);
-
-  // Sync profile values when sheet opens
-  useEffect(() => {
-    if (visible) {
-      setNameVal(profile.name);
-      setHandleVal(profile.handle);
-      setCityVal(profile.homeCity);
-      setEditingName(false);
-      setEditingHandle(false);
-      setEditingCity(false);
-    }
-  }, [visible, profile]);
 
   /* ─── Animation ─── */
   const translateX = useRef(new Animated.Value(-400)).current;
@@ -145,22 +120,6 @@ export default function SettingsSheet({visible, onClose}: Props) {
       ]).start();
     }
   }, [visible, translateX, backdropOpacity]);
-
-  /* ─── Profile save helpers ─── */
-  const saveName = useCallback(() => {
-    updateProfile({name: nameVal.trim()});
-    setEditingName(false);
-  }, [nameVal, updateProfile]);
-
-  const saveHandle = useCallback(() => {
-    updateProfile({handle: handleVal.trim()});
-    setEditingHandle(false);
-  }, [handleVal, updateProfile]);
-
-  const saveCity = useCallback(() => {
-    updateProfile({homeCity: cityVal.trim()});
-    setEditingCity(false);
-  }, [cityVal, updateProfile]);
 
   /* ─── Data clear with confirmation ─── */
   const confirmClear = useCallback(
@@ -213,45 +172,6 @@ export default function SettingsSheet({visible, onClose}: Props) {
           style={styles.content}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.contentPadding}>
-
-          {/* ═══════ PROFILE ═══════ */}
-          <SectionHeader icon="person-outline" title="Profile" color={C} />
-
-          <SettingsRow
-            label="Name"
-            color={C}
-            editing={editingName}
-            value={nameVal}
-            displayValue={profile.name || 'Not set'}
-            onEdit={() => setEditingName(true)}
-            onChangeText={setNameVal}
-            onSave={saveName}
-            onCancel={() => { setEditingName(false); setNameVal(profile.name); }}
-          />
-          <SettingsRow
-            label="Handle"
-            color={C}
-            editing={editingHandle}
-            value={handleVal}
-            displayValue={profile.handle ? `@${profile.handle}` : 'Not set'}
-            onEdit={() => setEditingHandle(true)}
-            onChangeText={setHandleVal}
-            onSave={saveHandle}
-            onCancel={() => { setEditingHandle(false); setHandleVal(profile.handle); }}
-          />
-          <SettingsRow
-            label="Home City"
-            color={C}
-            editing={editingCity}
-            value={cityVal}
-            displayValue={profile.homeCity || 'Not set'}
-            onEdit={() => setEditingCity(true)}
-            onChangeText={setCityVal}
-            onSave={saveCity}
-            onCancel={() => { setEditingCity(false); setCityVal(profile.homeCity); }}
-          />
-
-          <View style={[styles.divider, {backgroundColor: C.divider}]} />
 
           {/* ═══════ APPEARANCE ═══════ */}
           <SectionHeader icon="color-palette-outline" title="Appearance" color={C} />
@@ -544,61 +464,6 @@ function SectionHeader({
   );
 }
 
-/* ─── Editable settings row ─── */
-
-function SettingsRow({
-  label,
-  color: C,
-  editing,
-  value,
-  displayValue,
-  onEdit,
-  onChangeText,
-  onSave,
-  onCancel,
-}: {
-  label: string;
-  color: ReturnType<typeof useAppColors>;
-  editing: boolean;
-  value: string;
-  displayValue: string;
-  onEdit: () => void;
-  onChangeText: (t: string) => void;
-  onSave: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <View style={[styles.settingsRow, {borderBottomColor: C.divider}]}>
-      <Text style={[styles.settingsLabel, {color: C.textSecondary}]}>{label}</Text>
-      {editing ? (
-        <View style={styles.editRow}>
-          <TextInput
-            style={[styles.editInput, {color: C.text, borderColor: Theme.primary}]}
-            value={value}
-            onChangeText={onChangeText}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={onSave}
-          />
-          <TouchableOpacity onPress={onSave} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-            <Ionicons name="checkmark-circle" size={24} color={Theme.primary} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={onCancel} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-            <Ionicons name="close-circle" size={24} color={C.textMuted} />
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <TouchableOpacity style={styles.editTap} onPress={onEdit} activeOpacity={0.6}>
-          <Text style={[styles.settingsValue, {color: C.text}]} numberOfLines={1}>
-            {displayValue}
-          </Text>
-          <Ionicons name="pencil-outline" size={14} color={C.textMuted} />
-        </TouchableOpacity>
-      )}
-    </View>
-  );
-}
-
 /* ─── Switch row ─── */
 
 function SwitchRow({
@@ -741,48 +606,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: 0.2,
-  },
-
-  /* Profile editable row */
-  settingsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  settingsLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    width: 80,
-  },
-  settingsValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    flex: 1,
-    textAlign: 'right',
-  },
-  editTap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 6,
-  },
-  editRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  editInput: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    borderWidth: 1.5,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
   },
 
   /* Appearance / Unit toggle row */

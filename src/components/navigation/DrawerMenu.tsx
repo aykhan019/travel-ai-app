@@ -3,13 +3,12 @@
  *
  * Structure:
  *  • Backdrop (semi-transparent, tap to close)
- *  • Panel (slides in from left — always dark-toned for contrast against the map)
- *    ├─ Close ×
- *    ├─ Profile header (avatar initials, name, handle, email)
+ *  • Panel (slides in from left)
+ *    ├─ Profile card (generated avatar, name, handle, email)
  *    ├─ Appearance toggle (Light / Dark / System)
  *    ├─ Primary nav items
  *    ├─ Divider
- *    ├─ Secondary nav items
+ *    ├─ Secondary nav items (Edit Profile, Settings, Help & Support)
  *    └─ Log out at bottom
  */
 import React, {useEffect, useRef} from 'react';
@@ -32,6 +31,15 @@ import useAppColors from '../../hooks/useAppColors';
 const DRAWER_WIDTH = Dimensions.get('window').width * 0.78;
 const ANIM_DURATION = 260;
 
+function getInitials(name: string): string {
+  if (!name.trim()) return '?';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+/* ─── Types ─── */
+
 interface MenuItem {
   key: string;
   label: string;
@@ -52,17 +60,12 @@ interface Props {
   onExploreRoutes?: () => void;
   onChatWithMilo?: () => void;
   onSettings?: () => void;
+  onHelpSupport?: () => void;
   onLogout: () => void;
 }
 
-function getInitials(name: string): string {
-  if (!name.trim()) return '?';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0][0].toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+/* ─── Appearance toggle options ─── */
 
-/* ─── Appearance toggle item ─── */
 interface ToggleOption {
   mode: ThemeMode;
   icon: string;
@@ -73,6 +76,8 @@ const TOGGLE_OPTIONS: ToggleOption[] = [
   {mode: 'dark',   icon: 'moon',          label: 'Dark'},
   {mode: 'system', icon: 'phone-portrait', label: 'System'},
 ];
+
+/* ─── Component ─── */
 
 export default function DrawerMenu({
   visible,
@@ -86,30 +91,28 @@ export default function DrawerMenu({
   onExploreRoutes,
   onChatWithMilo,
   onSettings,
+  onHelpSupport,
   onLogout,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const translateX    = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+  const translateX      = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
   const themeMode = useThemeStore((s) => s.mode);
-  const isDark = useThemeStore((s) => s.isDark);
+  const isDark    = useThemeStore((s) => s.isDark);
   const setMode   = useThemeStore((s) => s.setMode);
   const C = useAppColors();
 
-  // Dynamic palette based on current theme
   const P = {
-    panel:         C.bg,
-    panelBorder:   C.border,
-    text:          C.text,
-    textSub:       C.textSecondary,
-    icon:          C.textSecondary,
-    chevron:       isDark ? '#3A3F55' : '#D1D5DB',
-    divider:       C.divider,
-    iconBg:        C.card,
-    logout:        '#FF5A5A',
-    toggleBg:      C.card,
-    toggleActive:  Theme.primary,
+    panel:        C.bg,
+    panelBorder:  C.border,
+    text:         C.text,
+    textSub:      C.textSecondary,
+    icon:         C.textSecondary,
+    chevron:      isDark ? '#3A3F55' : '#D1D5DB',
+    divider:      C.divider,
+    iconBg:       C.card,
+    logout:       '#FF5A5A',
   };
 
   useEffect(() => {
@@ -144,6 +147,8 @@ export default function DrawerMenu({
     }
   }, [visible, translateX, backdropOpacity]);
 
+  /* ─── Menu item lists ─── */
+
   const primaryItems: MenuItem[] = [
     {
       key: 'previous',
@@ -175,7 +180,6 @@ export default function DrawerMenu({
       icon: 'sparkles-outline',
       onPress: () => {
         onClose();
-        // Delay opening chat so drawer close animation and chat open animation overlap smoothly
         setTimeout(() => onChatWithMilo?.(), 160);
       },
       badge: 'AI',
@@ -183,6 +187,12 @@ export default function DrawerMenu({
   ];
 
   const secondaryItems: MenuItem[] = [
+    {
+      key: 'editprofile',
+      label: 'Edit Profile',
+      icon: 'person-outline',
+      onPress: onClose,
+    },
     {
       key: 'settings',
       label: 'Settings',
@@ -193,13 +203,15 @@ export default function DrawerMenu({
       key: 'help',
       label: 'Help & Support',
       icon: 'help-circle-outline',
-      onPress: onClose,
+      onPress: () => { onClose(); onHelpSupport?.(); },
     },
   ];
 
-  const initials     = getInitials(userName);
-  const displayName  = userName || 'Traveler';
-  const displayHandle = userHandle ? `@${userHandle}` : '';
+  /* ─── Profile data ─── */
+  const initials      = getInitials(userName);
+  const displayName   = userName || 'Traveler';
+  const cleanHandle   = userHandle.replace(/^@+/, '');
+  const displayHandle = cleanHandle ? `@${cleanHandle}` : '';
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
@@ -221,23 +233,47 @@ export default function DrawerMenu({
           },
         ]}>
 
-        {/* ── Profile header ── */}
-        <View style={styles.profileSection}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials}</Text>
+        {/* ── Profile card ── */}
+        <View style={[styles.profileCard, {backgroundColor: C.card, borderColor: C.border}]}>
+          {/* Profile picture */}
+          <View style={styles.avatarWrap}>
+            {/* Outer ring */}
+            <View style={styles.avatarRing}>
+              {/* Photo background */}
+              <View style={styles.avatar}>
+                {/* Person silhouette watermark */}
+                <Ionicons
+                  name="person"
+                  size={30}
+                  color={'rgba(255,255,255,0.25)'}
+                  style={styles.avatarSilhouette}
+                />
+                {/* Initials */}
+                <Text style={styles.avatarText}>{initials}</Text>
+              </View>
+            </View>
+            {/* Camera badge — indicates photo can be added */}
+            <View style={styles.cameraBadge}>
+              <Ionicons name="camera" size={10} color="#FFF" />
+            </View>
           </View>
-          <Text style={[styles.profileName, {color: P.text}]} numberOfLines={1}>{displayName}</Text>
-          {displayHandle ? (
-            <Text style={[styles.profileHandle, {color: Theme.primary}]}>{displayHandle}</Text>
-          ) : null}
-          {userEmail ? (
-            <Text style={[styles.profileEmail, {color: P.textSub}]} numberOfLines={1}>{userEmail}</Text>
-          ) : null}
 
-          <TouchableOpacity style={styles.editChip} activeOpacity={0.75} onPress={onClose}>
-            <Ionicons name="pencil-outline" size={12} color={Theme.primary} />
-            <Text style={styles.editChipText}>Edit profile</Text>
-          </TouchableOpacity>
+          {/* Info */}
+          <View style={styles.profileInfo}>
+            <Text style={[styles.profileName, {color: P.text}]} numberOfLines={1}>
+              {displayName}
+            </Text>
+            {displayHandle ? (
+              <Text style={[styles.profileHandle, {color: Theme.primary}]} numberOfLines={1}>
+                {displayHandle}
+              </Text>
+            ) : null}
+            {userEmail ? (
+              <Text style={[styles.profileEmail, {color: P.textSub}]} numberOfLines={1}>
+                {userEmail}
+              </Text>
+            ) : null}
+          </View>
         </View>
 
         {/* ── Appearance toggle ── */}
@@ -252,11 +288,7 @@ export default function DrawerMenu({
                   style={[styles.toggleBtn, active && styles.toggleBtnActive]}
                   onPress={() => setMode(opt.mode)}
                   activeOpacity={0.75}>
-                  <Ionicons
-                    name={opt.icon}
-                    size={15}
-                    color={active ? '#FFF' : P.textSub}
-                  />
+                  <Ionicons name={opt.icon} size={15} color={active ? '#FFF' : P.textSub} />
                   <Text style={[styles.toggleBtnText, {color: active ? '#FFF' : P.textSub}]}>
                     {opt.label}
                   </Text>
@@ -318,10 +350,10 @@ export default function DrawerMenu({
           style={[styles.menuItem, styles.logoutRow]}
           onPress={() => { onClose(); setTimeout(onLogout, 300); }}
           activeOpacity={0.7}>
-          <View style={[styles.menuIconWrap, styles.logoutIconWrap, {backgroundColor: P.iconBg}]}>
+          <View style={[styles.menuIconWrap, styles.logoutIconWrap]}>
             <Ionicons name="log-out-outline" size={20} color={P.logout} />
           </View>
-          <Text style={[styles.menuLabel, styles.logoutLabel, {color: P.logout}]}>Log out</Text>
+          <Text style={[styles.menuLabel, {color: P.logout}]}>Log out</Text>
         </TouchableOpacity>
       </Animated.View>
     </View>
@@ -351,65 +383,85 @@ const styles = StyleSheet.create({
     }),
   },
 
-  /* Profile */
-  profileSection: {
-    paddingHorizontal: 22,
-    paddingTop: 8,
-    paddingBottom: 18,
-    alignItems: 'flex-start',
+  /* ── Profile card ── */
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginHorizontal: 14,
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  avatarWrap: {
+    position: 'relative',
+    flexShrink: 0,
+  },
+  avatarRing: {
+    borderRadius: 32,
+    borderWidth: 2.5,
+    borderColor: Theme.primaryLight,
+    padding: 2,
   },
   avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: Theme.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+    overflow: 'hidden',
+  },
+  avatarSilhouette: {
+    position: 'absolute',
+    bottom: -4,
   },
   avatarText: {
     color: '#FFF',
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     letterSpacing: 0.5,
+    zIndex: 1,
+  },
+  cameraBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Theme.primaryDark,
+    borderWidth: 2,
+    borderColor: '#FFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  profileInfo: {
+    flex: 1,
+    gap: 1,
+    minWidth: 0,
   },
   profileName: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '700',
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
   profileHandle: {
-    fontSize: 13,
-    color: Theme.primary,
-    marginTop: 2,
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 1,
   },
   profileEmail: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  editChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: Theme.primary + '55',
-    backgroundColor: Theme.primary + '18',
-  },
-  editChipText: {
-    fontSize: 12,
-    color: Theme.primary,
-    fontWeight: '600',
+    fontSize: 11,
+    marginTop: 1,
   },
 
-  /* Appearance toggle */
+  /* ── Appearance toggle ── */
   toggleSection: {
-    paddingHorizontal: 22,
-    paddingBottom: 16,
+    paddingHorizontal: 14,
+    paddingBottom: 14,
   },
   toggleLabel: {
     fontSize: 11,
@@ -440,18 +492,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  toggleBtnTextActive: {
-    color: '#FFF',
-  },
 
-  /* Divider */
+  /* ── Divider ── */
   divider: {
     height: 1,
     marginVertical: 6,
     marginHorizontal: 16,
   },
 
-  /* Nav items */
+  /* ── Nav items ── */
   section: {
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -491,7 +540,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
 
-  /* Logout */
+  /* ── Logout ── */
   logoutRow: {
     marginHorizontal: 10,
     marginBottom: 4,
@@ -499,5 +548,4 @@ const styles = StyleSheet.create({
   logoutIconWrap: {
     backgroundColor: '#FF5A5A22',
   },
-  logoutLabel: {},
 });

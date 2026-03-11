@@ -214,8 +214,13 @@ export function formatDuration(seconds: number): string {
   return m > 0 ? `${h}h ${m}min` : `${h}h`;
 }
 
-/** Format meters → "350 m" or "2.1 km". */
-export function formatDistance(meters: number): string {
+/** Format meters → "350 m" / "2.1 km" or "0.2 mi" depending on unit. */
+export function formatDistance(meters: number, unit: 'km' | 'mi' = 'km'): string {
+  if (unit === 'mi') {
+    const miles = meters / 1609.344;
+    if (miles < 0.1) return `${Math.round(meters * 3.28084)} ft`;
+    return `${miles.toFixed(1)} mi`;
+  }
   if (meters < 1000) return `${Math.round(meters)} m`;
   return `${(meters / 1000).toFixed(1)} km`;
 }

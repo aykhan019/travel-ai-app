@@ -19,6 +19,7 @@ import {Theme} from '../../config/theme';
 import useAppColors from '../../hooks/useAppColors';
 import useTripStore from '../../store/useTripStore';
 import {formatDistance, formatDuration} from '../../services/routing';
+import useSettingsStore from '../../store/useSettingsStore';
 
 interface Props {
   onDone: () => void;
@@ -27,6 +28,7 @@ interface Props {
 export default function TripSummarySheet({onDone}: Props) {
   const insets = useSafeAreaInsets();
   const C = useAppColors();
+  const distanceUnit = useSettingsStore((s) => s.distanceUnit);
 
   const status = useTripStore((s) => s.status);
   const route = useTripStore((s) => s.route);
@@ -117,7 +119,7 @@ export default function TripSummarySheet({onDone}: Props) {
           <View style={styles.statItem}>
             <Ionicons name="map-outline" size={22} color="#2563EB" />
             <Text style={[styles.statValue, {color: C.text}]}>
-              {formatDistance(totalDist)}
+              {formatDistance(totalDist, distanceUnit)}
             </Text>
             <Text style={[styles.statLabel, {color: C.textSecondary}]}>Distance</Text>
           </View>

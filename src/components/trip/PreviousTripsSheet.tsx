@@ -23,6 +23,7 @@ import useAppColors from '../../hooks/useAppColors';
 import useTripHistoryStore, {type SavedTrip} from '../../store/useTripHistoryStore';
 import useSavedTripsStore from '../../store/useSavedTripsStore';
 import {formatDuration, formatDistance} from '../../services/routing';
+import useSettingsStore from '../../store/useSettingsStore';
 import type {TravelMode} from '../../config/constants';
 
 const MODE_ICON: Record<TravelMode, string> = {
@@ -207,6 +208,7 @@ interface TripCardProps {
 }
 
 function TripCard({trip, colors: C, saved, onDelete, onToggleSave, onRepeat}: TripCardProps) {
+  const distanceUnit = useSettingsStore((s) => s.distanceUnit);
   const modeColor = MODE_COLOR[trip.mode] ?? '#2563EB';
   const modeIcon = MODE_ICON[trip.mode] ?? 'map';
   const modeLabel = MODE_LABEL[trip.mode] ?? trip.mode;
@@ -278,7 +280,7 @@ function TripCard({trip, colors: C, saved, onDelete, onToggleSave, onRepeat}: Tr
         <View style={styles.statChip}>
           <Ionicons name="map-outline" size={13} color={C.textSecondary} />
           <Text style={[styles.statText, {color: C.text}]}>
-            {formatDistance(trip.distanceMeters)}
+            {formatDistance(trip.distanceMeters, distanceUnit)}
           </Text>
         </View>
         <View style={styles.statChip}>

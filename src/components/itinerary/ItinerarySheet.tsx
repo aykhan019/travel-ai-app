@@ -27,6 +27,7 @@ import type {Place} from '../../models/Location';
 import type {ComputedRoute} from '../../models/Route';
 import {formatDuration, formatDistance} from '../../services/routing';
 import useSavedPlacesStore from '../../store/useSavedPlacesStore';
+import useSettingsStore from '../../store/useSettingsStore';
 
 interface Props {
   places: Place[];
@@ -61,6 +62,7 @@ export default function StopsSheet({
 }: Props) {
   const insets = useSafeAreaInsets();
   const C = useAppColors();
+  const distanceUnit = useSettingsStore((s) => s.distanceUnit);
 
   /* Saved places — heart toggle */
   const savedPlaces = useSavedPlacesStore((s) => s.places);
@@ -143,7 +145,7 @@ export default function StopsSheet({
         <View style={styles.routeSummary}>
           <Ionicons name="checkmark-circle" size={16} color="#22c55e" />
           <Text style={styles.summaryText}>
-            {formatDistance(route!.totalDistanceMeters)} · {formatDuration(route!.totalDurationSeconds)}
+            {formatDistance(route!.totalDistanceMeters, distanceUnit)} · {formatDuration(route!.totalDurationSeconds)}
           </Text>
         </View>
       )}

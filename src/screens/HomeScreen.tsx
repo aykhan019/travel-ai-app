@@ -42,6 +42,9 @@ import PreviousTripsSheet from '../components/trip/PreviousTripsSheet';
 import SavedTripsSheet from '../components/trip/SavedTripsSheet';
 import SavedPlacesSheet from '../components/trip/SavedPlacesSheet';
 import ExploreRoutesSheet from '../components/trip/ExploreRoutesSheet';
+import SettingsSheet from '../components/settings/SettingsSheet';
+import HelpSupportSheet from '../components/settings/HelpSupportSheet';
+import useSettingsStore from '../store/useSettingsStore';
 import type {Place, LngLat} from '../models/Location';
 import type {ExploreRoute} from '../services/exploreRoutes';
 import type {ComputedRoute} from '../models/Route';
@@ -91,6 +94,12 @@ export default function HomeScreen({}: Props) {
   /** Controls the Explore Routes sheet. */
   const [exploreRoutesOpen, setExploreRoutesOpen] = useState(false);
 
+  /** Controls the Settings sheet. */
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  /** Controls the Help & Support sheet. */
+  const [helpSupportOpen, setHelpSupportOpen] = useState(false);
+
   const C = useAppColors();
 
   /* Load trip history from AsyncStorage on mount */
@@ -105,6 +114,22 @@ export default function HomeScreen({}: Props) {
   /* Load saved places from AsyncStorage on mount */
   const loadSavedPlaces = useSavedPlacesStore((s) => s.load);
   useEffect(() => { loadSavedPlaces(); }, [loadSavedPlaces]);
+
+  /* Load settings from AsyncStorage on mount */
+  const loadSettings = useSettingsStore((s) => s.load);
+  const defaultTravelMode = useSettingsStore((s) => s.defaultTravelMode);
+  const settingsHydrated = useSettingsStore((s) => s._hydrated);
+  const mapStylePref = useSettingsStore((s) => s.mapStyle);
+  const showTraffic = useSettingsStore((s) => s.showTraffic);
+  useEffect(() => { loadSettings(); }, [loadSettings]);
+
+  /* Apply default travel mode from settings once hydrated */
+  useEffect(() => {
+    if (settingsHydrated) {
+      setTravelMode(defaultTravelMode);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsHydrated]);
 
   /**
    * Cache of pre-computed routes, keyed by TravelMode.
@@ -295,7 +320,8 @@ export default function HomeScreen({}: Props) {
   const handleClearAll = useCallback(() => {
     clearPlaces();
     routeCacheRef.current = {};
-  }, [clearPlaces]);
+    setTravelMode(defaultTravelMode);
+  }, [clearPlaces, setTravelMode, defaultTravelMode]);
 
   /* ─── Repeat a previous/saved trip ─── */
   const handleRepeatTrip = useCallback(
@@ -413,7 +439,8 @@ export default function HomeScreen({}: Props) {
     endTrip();
     clearPlaces();
     routeCacheRef.current = {};
-  }, [endTrip, saveTripToHistory, clearPlaces]);
+    setTravelMode(defaultTravelMode);
+  }, [endTrip, saveTripToHistory, clearPlaces, setTravelMode, defaultTravelMode]);
 
   /** Center route during trip */
   const handleCenterRoute = useCallback(() => {
@@ -437,13 +464,15 @@ export default function HomeScreen({}: Props) {
         tripActive={isTripActive}
         visitedStopIndices={isTripActive ? tripVisited : undefined}
         currentLegIndex={isTripActive ? tripCurrentLeg : undefined}
+        mapStylePref={mapStylePref}
+        showTraffic={showTraffic}
       />
 
       {/* ─── Planning mode UI ─── */}
       {!isTripActive && tripStatus !== 'completed' && (
         <>
           {/* Search header — hidden while drawer, previous trips, or saved trips sheet is open */}
-          {!drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && (
+          {!drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !settingsOpen && !helpSupportOpen && (
             <SearchHeader
               proximity={coordinates}
               onPlaceSelected={handlePlaceSelected}
@@ -467,7 +496,7 @@ export default function HomeScreen({}: Props) {
           />
 
           {/* Center-route button — only visible when a route exists and drawer/trips sheets are closed */}
-          {route && !isRouting && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && (
+          {route && !isRouting && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !settingsOpen && !helpSupportOpen && (
             <TouchableOpacity
               style={[styles.centerBtn, {bottom: sheetHeight + 12, backgroundColor: C.bg}]}
               onPress={() => fitAll(selectedPlaces)}
@@ -501,7 +530,7 @@ export default function HomeScreen({}: Props) {
       <TripSummarySheet onDone={handleTripDone} />
 
       {/* Milo CTA — hidden while drawer is open or trip is active */}
-      {!miloVisible && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !isTripActive && tripStatus !== 'completed' && selectedPlaces.length === 0 && (
+      {!miloVisible && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !settingsOpen && !helpSupportOpen && !isTripActive && tripStatus !== 'completed' && selectedPlaces.length === 0 && (
         <TouchableOpacity
           style={[styles.miloCta, styles.miloctaGradient]}
           onPress={() => setMiloVisible(true)}
@@ -543,6 +572,14 @@ export default function HomeScreen({}: Props) {
           onExploreRoutes={() => {
             setDrawerOpen(false);
             setTimeout(() => setExploreRoutesOpen(true), 200);
+          }}
+          onSettings={() => {
+            setDrawerOpen(false);
+            setTimeout(() => setSettingsOpen(true), 200);
+          }}
+          onHelpSupport={() => {
+            setDrawerOpen(false);
+            setTimeout(() => setHelpSupportOpen(true), 200);
           }}
           onLogout={logout}
         />
@@ -594,6 +631,24 @@ export default function HomeScreen({}: Props) {
         userLocation={coordinates}
         onPlanTrip={handlePlanTrip}
         onAskMilo={() => setMiloVisible(true)}
+      />
+
+      {/* Settings sheet */}
+      <SettingsSheet
+        visible={settingsOpen}
+        onClose={() => {
+          setSettingsOpen(false);
+          setTimeout(() => setDrawerOpen(true), 200);
+        }}
+      />
+
+      {/* Help & Support sheet */}
+      <HelpSupportSheet
+        visible={helpSupportOpen}
+        onClose={() => {
+          setHelpSupportOpen(false);
+          setTimeout(() => setDrawerOpen(true), 200);
+        }}
       />
     </View>
   );

@@ -21,6 +21,7 @@ import {Theme} from '../../config/theme';
 import useAppColors from '../../hooks/useAppColors';
 import useTripStore from '../../store/useTripStore';
 import {formatDuration, formatDistance} from '../../services/routing';
+import useSettingsStore from '../../store/useSettingsStore';
 import type {TravelMode} from '../../config/constants';
 
 const MODE_COLOR: Record<TravelMode, string> = {
@@ -41,6 +42,7 @@ interface Props {
 export default function TripBottomBar({onArrived, onLayout}: Props) {
   const insets = useSafeAreaInsets();
   const C = useAppColors();
+  const distanceUnit = useSettingsStore((s) => s.distanceUnit);
 
   const status = useTripStore((s) => s.status);
   const route = useTripStore((s) => s.route);
@@ -107,7 +109,7 @@ export default function TripBottomBar({onArrived, onLayout}: Props) {
               {nextPlace?.name ?? 'Next stop'}
             </Text>
             <Text style={[styles.legStats, {color: C.textSecondary}]}>
-              {formatDistance(currentLeg?.distanceMeters ?? 0)} · {formatDuration(currentLeg?.durationSeconds ?? 0)}
+              {formatDistance(currentLeg?.distanceMeters ?? 0, distanceUnit)} · {formatDuration(currentLeg?.durationSeconds ?? 0)}
             </Text>
           </View>
         </View>
