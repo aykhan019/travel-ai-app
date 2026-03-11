@@ -39,11 +39,15 @@ import TripBottomBar from '../components/trip/TripBottomBar';
 import StopArrivalSheet from '../components/trip/StopArrivalSheet';
 import TripSummarySheet from '../components/trip/TripSummarySheet';
 import PreviousTripsSheet from '../components/trip/PreviousTripsSheet';
+import SavedTripsSheet from '../components/trip/SavedTripsSheet';
+import SavedPlacesSheet from '../components/trip/SavedPlacesSheet';
 import type {Place, LngLat} from '../models/Location';
 import type {ComputedRoute} from '../models/Route';
 import {TRAVEL_MODES, type TravelMode} from '../config/constants';
 import useAuthStore from '../store/useAuthStore';
 import useTripHistoryStore, {type SavedTrip} from '../store/useTripHistoryStore';
+import useSavedTripsStore from '../store/useSavedTripsStore';
+import useSavedPlacesStore from '../store/useSavedPlacesStore';
 import useAppColors from '../hooks/useAppColors';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -76,12 +80,26 @@ export default function HomeScreen({}: Props) {
   /** Controls the Previous Trips sheet. */
   const [previousTripsOpen, setPreviousTripsOpen] = useState(false);
 
+  /** Controls the Saved Trips sheet. */
+  const [savedTripsOpen, setSavedTripsOpen] = useState(false);
+
+  /** Controls the Saved Places sheet. */
+  const [savedPlacesOpen, setSavedPlacesOpen] = useState(false);
+
   const C = useAppColors();
 
   /* Load trip history from AsyncStorage on mount */
   const loadTripHistory = useTripHistoryStore((s) => s.load);
   const addTripToHistory = useTripHistoryStore((s) => s.addTrip);
   useEffect(() => { loadTripHistory(); }, [loadTripHistory]);
+
+  /* Load saved trips from AsyncStorage on mount */
+  const loadSavedTrips = useSavedTripsStore((s) => s.load);
+  useEffect(() => { loadSavedTrips(); }, [loadSavedTrips]);
+
+  /* Load saved places from AsyncStorage on mount */
+  const loadSavedPlaces = useSavedPlacesStore((s) => s.load);
+  useEffect(() => { loadSavedPlaces(); }, [loadSavedPlaces]);
 
   /**
    * Cache of pre-computed routes, keyed by TravelMode.
@@ -274,6 +292,35 @@ export default function HomeScreen({}: Props) {
     routeCacheRef.current = {};
   }, [clearPlaces]);
 
+  /* ─── Repeat a previous/saved trip ─── */
+  const handleRepeatTrip = useCallback(
+    (trip: SavedTrip) => {
+      // Clear existing state
+      clearPlaces();
+      routeCacheRef.current = {};
+
+      // Load the trip's places as stops
+      const placesToAdd: Place[] = trip.places.map((p, i) => ({
+        id: `repeat-${trip.id}-${i}-${Date.now()}`,
+        name: p.name,
+        address: p.address,
+        coordinates: p.coordinates,
+      }));
+      placesToAdd.forEach((p) => addPlace(p));
+
+      // Set the original travel mode
+      setTravelMode(trip.mode);
+
+      // Close all sheets
+      setPreviousTripsOpen(false);
+      setSavedTripsOpen(false);
+
+      // Fit camera to the new stops after a brief delay
+      setTimeout(() => fitAll(placesToAdd), 200);
+    },
+    [clearPlaces, addPlace, setTravelMode, fitAll],
+  );
+
   /* ─────────────────────────────────────────────────────────────────
      Trip actions
   ───────────────────────────────────────────────────────────────── */
@@ -331,7 +378,9 @@ export default function HomeScreen({}: Props) {
   const handleTripDone = useCallback(() => {
     saveTripToHistory();
     endTrip();
-  }, [endTrip, saveTripToHistory]);
+    clearPlaces();
+    routeCacheRef.current = {};
+  }, [endTrip, saveTripToHistory, clearPlaces]);
 
   /** Center route during trip */
   const handleCenterRoute = useCallback(() => {
@@ -360,8 +409,8 @@ export default function HomeScreen({}: Props) {
       {/* ─── Planning mode UI ─── */}
       {!isTripActive && tripStatus !== 'completed' && (
         <>
-          {/* Search header — hidden while drawer is open */}
-          {!drawerOpen && (
+          {/* Search header — hidden while drawer, previous trips, or saved trips sheet is open */}
+          {!drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && (
             <SearchHeader
               proximity={coordinates}
               onPlaceSelected={handlePlaceSelected}
@@ -384,8 +433,8 @@ export default function HomeScreen({}: Props) {
             onLayout={setSheetHeight}
           />
 
-          {/* Center-route button — only visible when a route exists and drawer is closed */}
-          {route && !isRouting && !drawerOpen && (
+          {/* Center-route button — only visible when a route exists and drawer/trips sheets are closed */}
+          {route && !isRouting && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && (
             <TouchableOpacity
               style={[styles.centerBtn, {bottom: sheetHeight + 12, backgroundColor: C.bg}]}
               onPress={() => fitAll(selectedPlaces)}
@@ -419,7 +468,7 @@ export default function HomeScreen({}: Props) {
       <TripSummarySheet onDone={handleTripDone} />
 
       {/* Milo CTA — hidden while drawer is open or trip is active */}
-      {!miloVisible && !drawerOpen && !isTripActive && tripStatus !== 'completed' && selectedPlaces.length === 0 && (
+      {!miloVisible && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !isTripActive && tripStatus !== 'completed' && selectedPlaces.length === 0 && (
         <TouchableOpacity
           style={[styles.miloCta, styles.miloctaGradient]}
           onPress={() => setMiloVisible(true)}
@@ -450,6 +499,14 @@ export default function HomeScreen({}: Props) {
             setDrawerOpen(false);
             setTimeout(() => setPreviousTripsOpen(true), 200);
           }}
+          onSavedTrips={() => {
+            setDrawerOpen(false);
+            setTimeout(() => setSavedTripsOpen(true), 200);
+          }}
+          onSavedPlaces={() => {
+            setDrawerOpen(false);
+            setTimeout(() => setSavedPlacesOpen(true), 200);
+          }}
           onLogout={logout}
         />
       )}
@@ -457,7 +514,37 @@ export default function HomeScreen({}: Props) {
       {/* Previous Trips sheet */}
       <PreviousTripsSheet
         visible={previousTripsOpen}
-        onClose={() => setPreviousTripsOpen(false)}
+        onClose={() => {
+          setPreviousTripsOpen(false);
+          setTimeout(() => setDrawerOpen(true), 200);
+        }}
+        onRepeatTrip={handleRepeatTrip}
+      />
+
+      {/* Saved Trips sheet */}
+      <SavedTripsSheet
+        visible={savedTripsOpen}
+        onClose={() => {
+          setSavedTripsOpen(false);
+          setTimeout(() => setDrawerOpen(true), 200);
+        }}
+        onRepeatTrip={handleRepeatTrip}
+      />
+
+      {/* Saved Places sheet */}
+      <SavedPlacesSheet
+        visible={savedPlacesOpen}
+        onClose={() => {
+          setSavedPlacesOpen(false);
+          setTimeout(() => setDrawerOpen(true), 200);
+        }}
+        onAddToTrip={(place) => {
+          // Add the saved place as a stop and close the sheet
+          addPlace({id: place.id, name: place.name, address: place.address, coordinates: place.coordinates});
+          routeCacheRef.current = {};
+          setSavedPlacesOpen(false);
+          mapRef.current?.flyTo(place.coordinates, 14);
+        }}
       />
     </View>
   );

@@ -47,6 +47,7 @@ interface Props {
   userHandle: string;
   userEmail: string;
   onPreviousTrips?: () => void;
+  onSavedTrips?: () => void;
   onSavedPlaces?: () => void;
   onExploreRoutes?: () => void;
   onChatWithMilo?: () => void;
@@ -80,6 +81,7 @@ export default function DrawerMenu({
   userHandle,
   userEmail,
   onPreviousTrips,
+  onSavedTrips,
   onSavedPlaces,
   onExploreRoutes,
   onChatWithMilo,
@@ -150,9 +152,15 @@ export default function DrawerMenu({
       onPress: () => { onClose(); onPreviousTrips?.(); },
     },
     {
+      key: 'savedtrips',
+      label: 'Saved Trips',
+      icon: 'bookmark-outline',
+      onPress: () => { onClose(); onSavedTrips?.(); },
+    },
+    {
       key: 'saved',
       label: 'Saved Places',
-      icon: 'bookmark-outline',
+      icon: 'heart-outline',
       onPress: () => { onClose(); onSavedPlaces?.(); },
     },
     {

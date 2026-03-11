@@ -4,7 +4,7 @@
  * Slides up from the bottom with a spring animation.
  * Shows the stop name, a checkmark, and "Continue" / "End Trip" buttons.
  */
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useRef, useMemo} from 'react';
 import {
   Animated,
   StyleSheet,
@@ -19,6 +19,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {Theme} from '../../config/theme';
 import useAppColors from '../../hooks/useAppColors';
 import useTripStore from '../../store/useTripStore';
+import useSavedPlacesStore from '../../store/useSavedPlacesStore';
 import {formatDistance, formatDuration} from '../../services/routing';
 
 interface Props {
@@ -34,6 +35,12 @@ export default function StopArrivalSheet({onContinue, onEndTrip}: Props) {
   const places = useTripStore((s) => s.places);
   const currentLegIndex = useTripStore((s) => s.currentLegIndex);
   const route = useTripStore((s) => s.route);
+
+  /* Saved places */
+  const savedPlacesList = useSavedPlacesStore((s) => s.places);
+  const savePlace = useSavedPlacesStore((s) => s.savePlace);
+  const unsavePlace = useSavedPlacesStore((s) => s.removePlace);
+  const savedIds = useMemo(() => new Set(savedPlacesList.map((p) => p.id)), [savedPlacesList]);
 
   const visible = status === 'arrived';
   const translateY = useRef(new Animated.Value(400)).current;
@@ -116,6 +123,30 @@ export default function StopArrivalSheet({onContinue, onEndTrip}: Props) {
             {arrivedPlace?.name ?? 'Destination'}
           </Text>
         </View>
+
+        {/* Save place button */}
+        {arrivedPlace && (
+          <TouchableOpacity
+            style={[
+              styles.savePlaceBtn,
+              {backgroundColor: savedIds.has(arrivedPlace.id) ? '#EF444418' : C.card},
+            ]}
+            onPress={() =>
+              savedIds.has(arrivedPlace.id)
+                ? unsavePlace(arrivedPlace.id)
+                : savePlace({id: arrivedPlace.id, name: arrivedPlace.name, address: arrivedPlace.address, coordinates: arrivedPlace.coordinates})
+            }
+            activeOpacity={0.7}>
+            <Ionicons
+              name={savedIds.has(arrivedPlace.id) ? 'heart' : 'heart-outline'}
+              size={16}
+              color={savedIds.has(arrivedPlace.id) ? '#EF4444' : C.textSecondary}
+            />
+            <Text style={[styles.savePlaceBtnText, {color: savedIds.has(arrivedPlace.id) ? '#EF4444' : C.textSecondary}]}>
+              {savedIds.has(arrivedPlace.id) ? 'Saved' : 'Save Place'}
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {/* Leg stats */}
         {currentLeg && (
@@ -252,6 +283,22 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
     flex: 1,
+  },
+
+  /* Save place button */
+  savePlaceBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginBottom: 14,
+  },
+  savePlaceBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 
   /* Stats row */

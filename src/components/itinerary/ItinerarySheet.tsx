@@ -7,7 +7,7 @@
  *  • hasGenerated && route ready  → "Start Trip" (green)
  *  • hasGenerated && isRouting    → "Start Trip" with spinner (re-computing, never reverts)
  */
-import React from 'react';
+import React, {useMemo} from 'react';
 import {
   StyleSheet,
   View,
@@ -26,6 +26,7 @@ import type {TravelMode} from '../../config/constants';
 import type {Place} from '../../models/Location';
 import type {ComputedRoute} from '../../models/Route';
 import {formatDuration, formatDistance} from '../../services/routing';
+import useSavedPlacesStore from '../../store/useSavedPlacesStore';
 
 interface Props {
   places: Place[];
@@ -60,6 +61,12 @@ export default function StopsSheet({
 }: Props) {
   const insets = useSafeAreaInsets();
   const C = useAppColors();
+
+  /* Saved places — heart toggle */
+  const savedPlaces = useSavedPlacesStore((s) => s.places);
+  const savePlace = useSavedPlacesStore((s) => s.savePlace);
+  const unsavePlace = useSavedPlacesStore((s) => s.removePlace);
+  const savedIds = useMemo(() => new Set(savedPlaces.map((p) => p.id)), [savedPlaces]);
 
   if (places.length === 0) return null;
 
@@ -108,6 +115,20 @@ export default function StopsSheet({
               <Text style={[styles.stopName, {color: C.text}]} numberOfLines={1}>{place.name}</Text>
               <Text style={[styles.stopAddr, {color: C.textSecondary}]} numberOfLines={1}>{place.address}</Text>
             </View>
+            <TouchableOpacity
+              onPress={() =>
+                savedIds.has(place.id)
+                  ? unsavePlace(place.id)
+                  : savePlace({id: place.id, name: place.name, address: place.address, coordinates: place.coordinates})
+              }
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+              style={{marginRight: 6}}>
+              <Ionicons
+                name={savedIds.has(place.id) ? 'heart' : 'heart-outline'}
+                size={18}
+                color={savedIds.has(place.id) ? '#EF4444' : C.textMuted}
+              />
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => onRemovePlace(place.id)}
               hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>

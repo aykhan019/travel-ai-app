@@ -5,7 +5,7 @@
  * Each trip card shows: date, mode, stops visited, distance, duration.
  * Swipe-to-delete or long-press to remove.
  */
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useRef, useMemo} from 'react';
 import {
   Animated,
   StyleSheet,
@@ -21,6 +21,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {Theme} from '../../config/theme';
 import useAppColors from '../../hooks/useAppColors';
 import useTripHistoryStore, {type SavedTrip} from '../../store/useTripHistoryStore';
+import useSavedTripsStore from '../../store/useSavedTripsStore';
 import {formatDuration, formatDistance} from '../../services/routing';
 import type {TravelMode} from '../../config/constants';
 
@@ -51,6 +52,8 @@ const MODE_LABEL: Record<TravelMode, string> = {
 interface Props {
   visible: boolean;
   onClose: () => void;
+  /** Called when the user taps "Repeat" on a trip card. */
+  onRepeatTrip?: (trip: SavedTrip) => void;
 }
 
 /** Format ISO date to a friendly string like "Mar 10, 2026 · 2:30 PM" */
@@ -67,13 +70,20 @@ function formatTripDate(iso: string): string {
   }
 }
 
-export default function PreviousTripsSheet({visible, onClose}: Props) {
+export default function PreviousTripsSheet({visible, onClose, onRepeatTrip}: Props) {
   const insets = useSafeAreaInsets();
   const C = useAppColors();
 
   const trips = useTripHistoryStore((s) => s.trips);
   const removeTrip = useTripHistoryStore((s) => s.removeTrip);
   const clearAll = useTripHistoryStore((s) => s.clearAll);
+
+  const saveTrip = useSavedTripsStore((s) => s.saveTrip);
+  const unsaveTrip = useSavedTripsStore((s) => s.removeTrip);
+  // Select the raw array — stable reference, no new object on every render
+  const savedTrips = useSavedTripsStore((s) => s.trips);
+  const savedTripIds = useMemo(() => new Set(savedTrips.map((t) => t.id)), [savedTrips]);
+  const isSaved = (id: string) => savedTripIds.has(id);
 
   const translateX = useRef(new Animated.Value(-400)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -170,7 +180,12 @@ export default function PreviousTripsSheet({visible, onClose}: Props) {
                 key={trip.id}
                 trip={trip}
                 colors={C}
+                saved={isSaved(trip.id)}
                 onDelete={() => removeTrip(trip.id)}
+                onToggleSave={() =>
+                  isSaved(trip.id) ? unsaveTrip(trip.id) : saveTrip(trip)
+                }
+                onRepeat={() => onRepeatTrip?.(trip)}
               />
             ))
           )}
@@ -185,10 +200,13 @@ export default function PreviousTripsSheet({visible, onClose}: Props) {
 interface TripCardProps {
   trip: SavedTrip;
   colors: ReturnType<typeof useAppColors>;
+  saved: boolean;
   onDelete: () => void;
+  onToggleSave: () => void;
+  onRepeat: () => void;
 }
 
-function TripCard({trip, colors: C, onDelete}: TripCardProps) {
+function TripCard({trip, colors: C, saved, onDelete, onToggleSave, onRepeat}: TripCardProps) {
   const modeColor = MODE_COLOR[trip.mode] ?? '#2563EB';
   const modeIcon = MODE_ICON[trip.mode] ?? 'map';
   const modeLabel = MODE_LABEL[trip.mode] ?? trip.mode;
@@ -205,6 +223,16 @@ function TripCard({trip, colors: C, onDelete}: TripCardProps) {
         <Text style={[styles.cardDate, {color: C.textSecondary}]}>
           {formatTripDate(trip.startedAt)}
         </Text>
+        <TouchableOpacity
+          onPress={onToggleSave}
+          activeOpacity={0.6}
+          hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+          <Ionicons
+            name={saved ? 'bookmark' : 'bookmark-outline'}
+            size={18}
+            color={saved ? Theme.primary : C.textMuted}
+          />
+        </TouchableOpacity>
         <TouchableOpacity
           onPress={onDelete}
           activeOpacity={0.6}
@@ -264,6 +292,15 @@ function TripCard({trip, colors: C, onDelete}: TripCardProps) {
           </Text>
         </View>
       </View>
+
+      {/* Repeat trip button */}
+      <TouchableOpacity
+        style={[styles.repeatBtn, {borderTopColor: C.divider}]}
+        onPress={onRepeat}
+        activeOpacity={0.7}>
+        <Ionicons name="refresh" size={14} color={Theme.primary} />
+        <Text style={styles.repeatBtnText}>Repeat Trip</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -441,5 +478,20 @@ const styles = StyleSheet.create({
   statText: {
     fontSize: 12,
     fontWeight: '600',
+  },
+
+  /* Repeat trip */
+  repeatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
+  },
+  repeatBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Theme.primary,
   },
 });
