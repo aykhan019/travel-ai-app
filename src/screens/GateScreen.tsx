@@ -5,6 +5,7 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {RootStackParamList} from '../types/navigation';
 import useAuthStore from '../store/useAuthStore';
+import {Theme} from '../config/theme';
 
 export const ONBOARDING_KEY = 'travel_ai_onboarding_completed';
 
@@ -41,7 +42,7 @@ export default function GateScreen() {
 
   return (
     <View style={styles.root}>
-      <ActivityIndicator size="large" color="#3B82F6" />
+      <ActivityIndicator size="large" color={Theme.primary} />
     </View>
   );
 }
@@ -51,6 +52,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Theme.bg,
   },
 });

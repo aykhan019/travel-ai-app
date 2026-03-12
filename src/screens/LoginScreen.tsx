@@ -15,6 +15,7 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../types/navigation';
+import {Theme} from '../config/theme';
 import Icon from 'react-native-vector-icons/Ionicons';
 import Config from 'react-native-config';
 import Svg, {Path} from 'react-native-svg';
@@ -263,7 +264,7 @@ export default function LoginScreen({navigation}: LoginScreenProps) {
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.logoContainer}>
-              <Icon name="compass" size={36} color="#007AFF" />
+              <Icon name="compass" size={36} color={Theme.primary} />
             </View>
             <Text style={styles.appName}>Travide</Text>
             <Text style={styles.tagline}>
@@ -590,8 +591,8 @@ const C = {
   cardBorder: '#E8E8ED',
   inputBg: '#F6F6F9',
   inputBorder: '#DCDCE2',
-  inputBorderFocus: '#007AFF',
-  accent: '#007AFF',
+  inputBorderFocus: Theme.primary,
+  accent: Theme.primary,
   textPrimary: '#1C1C1E',
   textSecondary: '#6C6C70',
   placeholder: '#AEAEB2',
@@ -625,7 +626,7 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 20,
-    backgroundColor: 'rgba(0, 122, 255, 0.10)',
+    backgroundColor: 'rgba(87, 199, 133, 0.10)',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,

@@ -59,6 +59,7 @@ interface Props {
   onSavedPlaces?: () => void;
   onExploreRoutes?: () => void;
   onChatWithMilo?: () => void;
+  onEditProfile?: () => void;
   onSettings?: () => void;
   onHelpSupport?: () => void;
   onLogout: () => void;
@@ -90,6 +91,7 @@ export default function DrawerMenu({
   onSavedPlaces,
   onExploreRoutes,
   onChatWithMilo,
+  onEditProfile,
   onSettings,
   onHelpSupport,
   onLogout,
@@ -191,7 +193,7 @@ export default function DrawerMenu({
       key: 'editprofile',
       label: 'Edit Profile',
       icon: 'person-outline',
-      onPress: onClose,
+      onPress: () => { onClose(); onEditProfile?.(); },
     },
     {
       key: 'settings',

@@ -16,6 +16,7 @@
 import React, {useEffect, useRef, useCallback} from 'react';
 import {
   Animated,
+  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -86,7 +87,7 @@ export default function SettingsSheet({visible, onClose}: Props) {
   const savedPlacesCount = useSavedPlacesStore((s) => s.places.length);
 
   /* ─── Animation ─── */
-  const translateX = useRef(new Animated.Value(-400)).current;
+  const translateX = useRef(new Animated.Value(-Dimensions.get('window').width)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -108,7 +109,7 @@ export default function SettingsSheet({visible, onClose}: Props) {
     } else {
       Animated.parallel([
         Animated.timing(translateX, {
-          toValue: -400,
+          toValue: -Dimensions.get('window').width,
           duration: 240,
           useNativeDriver: true,
         }),
@@ -550,16 +551,16 @@ const styles = StyleSheet.create({
   },
   panel: {
     position: 'absolute',
-    left: 0,
     top: 0,
     bottom: 0,
-    width: '92%',
+    left: 0,
+    right: 0,
     ...Platform.select({
       ios: {
         shadowColor: '#000',
-        shadowOffset: {width: 8, height: 0},
-        shadowOpacity: 0.3,
-        shadowRadius: 20,
+        shadowOffset: {width: 4, height: 0},
+        shadowOpacity: 0.18,
+        shadowRadius: 16,
       },
       android: {elevation: 20},
     }),

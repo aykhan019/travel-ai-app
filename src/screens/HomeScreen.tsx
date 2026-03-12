@@ -44,6 +44,7 @@ import SavedPlacesSheet from '../components/trip/SavedPlacesSheet';
 import ExploreRoutesSheet from '../components/trip/ExploreRoutesSheet';
 import SettingsSheet from '../components/settings/SettingsSheet';
 import HelpSupportSheet from '../components/settings/HelpSupportSheet';
+import EditProfileSheet from '../components/settings/EditProfileSheet';
 import useSettingsStore from '../store/useSettingsStore';
 import type {Place, LngLat} from '../models/Location';
 import type {ExploreRoute} from '../services/exploreRoutes';
@@ -70,7 +71,7 @@ const FIT_PADDING: [number, number, number, number] = [210, 60, SHEET_HEIGHT_FAL
 /** Padding used during trip mode (less top space since nav bar replaces search) */
 const TRIP_FIT_PADDING: [number, number, number, number] = [180, 60, 200, 60];
 
-export default function HomeScreen({}: Props) {
+export default function HomeScreen({navigation}: Props) {
   const mapRef = useRef<MapContainerRef>(null);
   const {coordinates, onLocationUpdate} = useLocation();
   const logout  = useAuthStore((s) => s.logout);
@@ -99,6 +100,9 @@ export default function HomeScreen({}: Props) {
 
   /** Controls the Help & Support sheet. */
   const [helpSupportOpen, setHelpSupportOpen] = useState(false);
+
+  /** Controls the Edit Profile sheet. */
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const C = useAppColors();
 
@@ -431,7 +435,10 @@ export default function HomeScreen({}: Props) {
   const handleEndTrip = useCallback(() => {
     saveTripToHistory();
     endTrip();
-  }, [endTrip, saveTripToHistory]);
+    clearPlaces();
+    routeCacheRef.current = {};
+    setTravelMode(defaultTravelMode);
+  }, [endTrip, saveTripToHistory, clearPlaces, setTravelMode, defaultTravelMode]);
 
   /** Trip completed — "Done" from summary */
   const handleTripDone = useCallback(() => {
@@ -472,7 +479,7 @@ export default function HomeScreen({}: Props) {
       {!isTripActive && tripStatus !== 'completed' && (
         <>
           {/* Search header — hidden while drawer, previous trips, or saved trips sheet is open */}
-          {!drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !settingsOpen && !helpSupportOpen && (
+          {!drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !settingsOpen && !helpSupportOpen && !editProfileOpen && (
             <SearchHeader
               proximity={coordinates}
               onPlaceSelected={handlePlaceSelected}
@@ -496,7 +503,7 @@ export default function HomeScreen({}: Props) {
           />
 
           {/* Center-route button — only visible when a route exists and drawer/trips sheets are closed */}
-          {route && !isRouting && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !settingsOpen && !helpSupportOpen && (
+          {route && !isRouting && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !settingsOpen && !helpSupportOpen && !editProfileOpen && (
             <TouchableOpacity
               style={[styles.centerBtn, {bottom: sheetHeight + 12, backgroundColor: C.bg}]}
               onPress={() => fitAll(selectedPlaces)}
@@ -530,7 +537,7 @@ export default function HomeScreen({}: Props) {
       <TripSummarySheet onDone={handleTripDone} />
 
       {/* Milo CTA — hidden while drawer is open or trip is active */}
-      {!miloVisible && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !settingsOpen && !helpSupportOpen && !isTripActive && tripStatus !== 'completed' && selectedPlaces.length === 0 && (
+      {!miloVisible && !drawerOpen && !previousTripsOpen && !savedTripsOpen && !savedPlacesOpen && !exploreRoutesOpen && !settingsOpen && !helpSupportOpen && !editProfileOpen && !isTripActive && tripStatus !== 'completed' && selectedPlaces.length === 0 && (
         <TouchableOpacity
           style={[styles.miloCta, styles.miloctaGradient]}
           onPress={() => setMiloVisible(true)}
@@ -581,7 +588,14 @@ export default function HomeScreen({}: Props) {
             setDrawerOpen(false);
             setTimeout(() => setHelpSupportOpen(true), 200);
           }}
-          onLogout={logout}
+          onEditProfile={() => {
+            setDrawerOpen(false);
+            setTimeout(() => setEditProfileOpen(true), 200);
+          }}
+          onLogout={() => {
+            logout();
+            navigation.reset({index: 0, routes: [{name: 'Login'}]});
+          }}
         />
       )}
 
@@ -647,6 +661,15 @@ export default function HomeScreen({}: Props) {
         visible={helpSupportOpen}
         onClose={() => {
           setHelpSupportOpen(false);
+          setTimeout(() => setDrawerOpen(true), 200);
+        }}
+      />
+
+      {/* Edit Profile sheet */}
+      <EditProfileSheet
+        visible={editProfileOpen}
+        onClose={() => {
+          setEditProfileOpen(false);
           setTimeout(() => setDrawerOpen(true), 200);
         }}
       />

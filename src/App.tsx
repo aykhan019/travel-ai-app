@@ -7,6 +7,7 @@ import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import Mapbox from '@rnmapbox/maps';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {RootStackParamList} from './types/navigation';
+import {Theme} from './config/theme';
 import useAuthStore from './store/useAuthStore';
 import {supabase} from './lib/supabase';
 import {MAPBOX_TOKEN} from './config/constants';
@@ -64,7 +65,7 @@ export default function App(): React.JSX.Element {
           <View style={styles.loadingScreen}>
             <Text style={styles.loadingEmoji}>🗺️</Text>
             <Text style={styles.loadingTitle}>Travide</Text>
-            <ActivityIndicator size="large" color="#007AFF" style={styles.spinner} />
+            <ActivityIndicator size="large" color={Theme.primary} style={styles.spinner} />
             <Text style={styles.loadingText}>Loading…</Text>
           </View>
         </SafeAreaProvider>

@@ -14,6 +14,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../types/navigation';
+import {Theme} from '../config/theme';
 
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Description'>;
@@ -107,7 +108,7 @@ export default function DescriptionScreen({navigation}: Props) {
         <View style={styles.pageContent}>
           {/* Icon area */}
           <View style={[styles.iconContainer, isDark && styles.iconContainerDark]}>
-            <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={56} color={isDark ? '#93C5FD' : '#3B82F6'} />
+            <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={56} color={isDark ? Theme.primaryLight : Theme.primary} />
           </View>
 
           {item.badge && (
@@ -131,7 +132,7 @@ export default function DescriptionScreen({navigation}: Props) {
               <View
                 key={i}
                 style={[styles.featureRow, isDark && styles.featureRowDark]}>
-                <Ionicons name={f.icon as keyof typeof Ionicons.glyphMap} size={22} color={isDark ? '#93C5FD' : '#3B82F6'} style={styles.featureIcon} />
+                <Ionicons name={f.icon as keyof typeof Ionicons.glyphMap} size={22} color={isDark ? Theme.primaryLight : Theme.primary} style={styles.featureIcon} />
                 <Text style={[styles.featureText, isDark && styles.textLight]}>
                   {f.text}
                 </Text>
@@ -232,12 +233,12 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: 'rgba(87, 199, 133, 0.10)',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 28,
   },
-  iconContainerDark: {backgroundColor: '#1E3A5F'},
+  iconContainerDark: {backgroundColor: 'rgba(87, 199, 133, 0.15)'},
 
   badgeRow: {marginBottom: 16},
   badge: {
@@ -307,7 +308,7 @@ const styles = StyleSheet.create({
   dotActive: {
     width: 28,
     height: 10,
-    backgroundColor: '#3B82F6',
+    backgroundColor: Theme.primary,
     borderRadius: 5,
   },
   dotInactive: {
@@ -318,12 +319,12 @@ const styles = StyleSheet.create({
   dotInactiveDark: {backgroundColor: '#374151'},
 
   ctaBtn: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: Theme.primary,
     borderRadius: 16,
     paddingVertical: 18,
     width: '100%',
     alignItems: 'center',
-    shadowColor: '#3B82F6',
+    shadowColor: Theme.primary,
     shadowOffset: {width: 0, height: 4},
     shadowOpacity: 0.3,
     shadowRadius: 12,

@@ -86,25 +86,27 @@ export default function StopsSheet({
         <View style={[styles.handle, {backgroundColor: C.border}]} />
       </View>
 
-      {/* Travel mode selector */}
-      <View style={styles.modesRow}>
-        {TRAVEL_MODES.map((m) => (
-          <TouchableOpacity
-            key={m.key}
-            style={[styles.modeBtn, {backgroundColor: C.card}, travelMode === m.key && styles.modeBtnActive]}
-            onPress={() => onSetTravelMode(m.key)}
-            activeOpacity={0.7}>
-            <Ionicons
-              name={m.icon}
-              size={16}
-              color={travelMode === m.key ? '#FFF' : C.textSecondary}
-            />
-            <Text style={[styles.modeLbl, {color: C.textSecondary}, travelMode === m.key && styles.modeLblActive]}>
-              {m.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {/* Travel mode selector — only after route has been generated */}
+      {hasGenerated && (
+        <View style={styles.modesRow}>
+          {TRAVEL_MODES.map((m) => (
+            <TouchableOpacity
+              key={m.key}
+              style={[styles.modeBtn, {backgroundColor: C.card}, travelMode === m.key && styles.modeBtnActive]}
+              onPress={() => onSetTravelMode(m.key)}
+              activeOpacity={0.7}>
+              <Ionicons
+                name={m.icon}
+                size={16}
+                color={travelMode === m.key ? '#FFF' : C.textSecondary}
+              />
+              <Text style={[styles.modeLbl, {color: C.textSecondary}, travelMode === m.key && styles.modeLblActive]}>
+                {m.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
 
       {/* Stops list */}
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
